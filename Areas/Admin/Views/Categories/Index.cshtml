@@ -1,0 +1,57 @@
+@model IEnumerable<Category>
+@{
+    ViewData["Title"] = "Quản lý thể loại";
+    var categories = Model.ToList();
+}
+
+<div class="page-heading">
+    <div>
+        <div class="admin-kicker">Phân loại nội dung</div>
+        <h1 id="categories-heading">Thể loại sách</h1>
+        <p class="page-heading__lead t-num">Hiện có @categories.Count thể loại dùng để tổ chức tủ sách.</p>
+    </div>
+    <div class="page-heading__actions">
+        <a class="btn btn-primary" asp-action="Create">+ Thêm thể loại</a>
+    </div>
+</div>
+
+@if (categories.Count == 0)
+{
+    <div class="admin-panel">
+        <div class="empty-state">Chưa có thể loại nào.</div>
+    </div>
+}
+else
+{
+    <div class="admin-table-wrap" tabindex="0" role="region" aria-labelledby="categories-heading" data-admin-reveal>
+        <table class="admin-table admin-table--stack">
+            <thead>
+                <tr>
+                    <th>Tên thể loại</th>
+                    <th>Mô tả</th>
+                    <th>Số đầu sách</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in categories)
+                {
+                    <tr>
+                        <td data-label="Tên thể loại" class="fw-semibold">@item.Name</td>
+                        <td data-label="Mô tả" class="text-muted">@(item.Description ?? "—")</td>
+                        <td data-label="Số đầu sách">
+                            <span class="moc-badge moc-badge--neutral t-num">@item.Books.Count đầu sách</span>
+                        </td>
+                        <td data-label="" class="text-end">
+                            <div class="row-actions">
+                                <a class="btn btn-sm btn-outline-secondary" asp-action="Details" asp-route-id="@item.Id">Chi tiết</a>
+                                <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@item.Id">Sửa</a>
+                                <a class="btn btn-sm btn-outline-danger" asp-action="Delete" asp-route-id="@item.Id">Xóa</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

@@ -1,0 +1,135 @@
+@model CartViewModel
+@{
+    ViewData["Title"] = "Giỏ sách";
+}
+
+<div class="wrap stack-5">
+    <div class="page-header" data-reveal>
+        <div>
+            <p class="t-label muted">Giỏ hàng của bạn</p>
+            <h1>Giỏ sách</h1>
+            <p class="page-header__lead">Số lượng và đơn giá được đồng bộ tự động theo tồn kho mới nhất.</p>
+        </div>
+        @if (Model.Items.Count > 0)
+        {
+            <form asp-action="Clear" method="post" data-ajax-cart="clear" data-confirm="Bạn có chắc chắn muốn xóa toàn bộ sách khỏi giỏ hàng?">
+                <button type="submit" class="btn btn--danger-outline btn--sm">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 7h16" />
+                        <path d="M9 7V4.8a.8.8 0 0 1 .8-.8h4.4a.8.8 0 0 1 .8.8V7" />
+                        <path d="M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7" />
+                    </svg>
+                    <span>Xóa tất cả</span>
+                </button>
+            </form>
+        }
+    </div>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="surface-card stack-3" data-reveal="scale" style="--reveal-i:1">
+            <h2>Giỏ sách đang trống</h2>
+            <p class="muted">Hãy quay lại cửa hàng để chọn những đầu sách phù hợp.</p>
+            <div>
+                <a class="btn btn--primary" asp-controller="Books" asp-action="Index">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H2V5.5z" />
+                        <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5H22V5.5z" />
+                    </svg>
+                    <span>Khám phá tủ sách</span>
+                </a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="split-panel">
+            <div class="cart-items">
+                @foreach (var item in Model.Items)
+                {
+                    var bookHref = !string.IsNullOrWhiteSpace(item.Slug)
+                        ? Url.RouteUrl("BookDetailsBySlug", new { slug = item.Slug })
+                        : Url.Action("Details", "Books", new { id = item.BookId });
+                    <div class="cart-row" data-cart-row>
+                        <a href="@bookHref">
+                            @if (item.ImagePath is not null)
+                            {
+                                <img class="cart-row__thumb" src="@item.ImagePath" alt="Bìa sách @item.Title" />
+                            }
+                            else
+                            {
+                                <div class="cart-row__thumb" aria-hidden="true"></div>
+                            }
+                        </a>
+
+                        <div class="stack-2">
+                            <a class="latest-row__title" href="@bookHref">@item.Title</a>
+                            <span class="t-small muted">@item.Author · @item.UnitPrice.ToString("N0") đ / cuốn (còn @item.StockQuantity)</span>
+                        </div>
+
+                        <form asp-action="Update" method="post" class="row-wrap cart-row__qty" data-ajax-cart="update">
+                            <input type="hidden" name="bookId" value="@item.BookId" />
+                            <div class="stepper" data-stepper>
+                                <button type="button" class="stepper__btn" data-step="-1" disabled="@(item.Quantity <= 1 ? "disabled" : null)" aria-label="Giảm số lượng @item.Title">−</button>
+                                <input class="stepper__input" type="number" name="quantity" value="@item.Quantity" min="1" max="@item.StockQuantity" inputmode="numeric" aria-label="Số lượng @item.Title" />
+                                <button type="button" class="stepper__btn" data-step="1" disabled="@(item.Quantity >= item.StockQuantity ? "disabled" : null)" aria-label="Tăng số lượng @item.Title">+</button>
+                            </div>
+                            <noscript>
+                                <button type="submit" class="btn btn--secondary btn--sm">Cập nhật</button>
+                            </noscript>
+                        </form>
+
+                        <strong class="book-tile__price cart-row__total" data-cart-subtotal>@item.LineTotal.ToString("N0") đ</strong>
+
+                        <form asp-action="Remove" method="post" class="cart-row__remove" data-ajax-cart="remove">
+                            <input type="hidden" name="bookId" value="@item.BookId" />
+                            <button type="submit" class="btn btn--danger-outline btn--sm" aria-label="Xóa @item.Title khỏi giỏ hàng">
+                                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M4 7h16" />
+                                    <path d="M9 7V4.8a.8.8 0 0 1 .8-.8h4.4a.8.8 0 0 1 .8.8V7" />
+                                    <path d="M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7" />
+                                </svg>
+                                <span>Xóa</span>
+                            </button>
+                        </form>
+                    </div>
+                }
+            </div>
+
+            <aside class="surface-card stack-4" data-reveal="scale" style="--reveal-i:1">
+                <h2>Tóm tắt đơn hàng</h2>
+                <div class="summary-list">
+                    <div class="summary-row">
+                        <span class="muted">Tổng số sách</span>
+                        <strong data-cart-count>@Model.TotalQuantity</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span class="muted">Hình thức thanh toán</span>
+                        <span>COD, VNPAY, PayPal</span>
+                    </div>
+                    <div class="summary-row summary-total">
+                        <span>Tạm tính</span>
+                        <strong data-cart-total>@Model.TotalAmount.ToString("N0") đ</strong>
+                    </div>
+                </div>
+                <div class="stack-2">
+                    <a class="btn btn--primary" style="width:100%" asp-controller="Orders" asp-action="Checkout">
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="2.5" y="5.5" width="19" height="13" rx="2" />
+                            <path d="M2.5 10h19" />
+                            <path d="M6.5 14.5h4" />
+                        </svg>
+                        <span>Tiến hành đặt hàng</span>
+                    </a>
+                    <a class="btn btn--secondary" style="width:100%" asp-controller="Books" asp-action="Index">
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H2V5.5z" />
+                            <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5H22V5.5z" />
+                        </svg>
+                        <span>Chọn thêm sách</span>
+                    </a>
+                </div>
+            </aside>
+        </div>
+    }
+</div>

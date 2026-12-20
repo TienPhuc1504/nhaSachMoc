@@ -1,0 +1,29 @@
+@model MVC_nhaSach.Areas.Admin.ViewModels.BookFormViewModel
+@{
+    ViewData["Title"] = "Thêm đầu sách";
+}
+
+<div class="page-heading">
+    <div>
+        <div class="admin-kicker">Kho lưu trữ</div>
+        <h1>Thêm đầu sách mới</h1>
+        <p class="page-heading__lead">Nhập thông tin sách, giá bán, tồn kho và đường dẫn thân thiện SEO.</p>
+    </div>
+    <div class="page-heading__actions">
+        <a class="btn btn-outline-secondary" asp-action="Index">← Danh sách sách</a>
+    </div>
+</div>
+
+<form asp-action="Create" method="post" enctype="multipart/form-data" class="admin-panel" data-admin-reveal>
+    <div class="admin-panel__body">
+        <partial name="_Form" model="Model" />
+        <div class="d-flex flex-wrap gap-2 pt-3 border-top">
+            <button class="btn btn-primary" type="submit">Lưu đầu sách</button>
+            <a class="btn btn-outline-secondary" asp-action="Index">Hủy bỏ</a>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

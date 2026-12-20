@@ -1,0 +1,142 @@
+@model MVC_nhaSach.Areas.Admin.ViewModels.AdminBookListViewModel
+@{
+    ViewData["Title"] = "Quản lý đầu sách";
+}
+
+<div class="page-heading">
+    <div>
+        <div class="admin-kicker">Kho lưu trữ</div>
+        <h1 id="books-heading">Quản lý sách</h1>
+        <p class="page-heading__lead t-num">Tìm thấy @Model.TotalItems đầu sách trong hệ thống.</p>
+    </div>
+    <div class="page-heading__actions">
+        <a class="btn btn-primary" asp-action="Create">+ Thêm sách mới</a>
+    </div>
+</div>
+
+<search class="admin-filter-card" aria-label="Bộ lọc sách quản trị">
+    <form method="get" asp-action="Index" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label for="admin-book-query" class="form-label">Từ khóa</label>
+            <input id="admin-book-query" name="Query" value="@Model.Query" class="form-control" placeholder="Tên sách hoặc tác giả..." />
+        </div>
+        <div class="col-md-3">
+            <label for="admin-book-category" class="form-label">Thể loại</label>
+            <select id="admin-book-category" name="CategoryId" class="form-select">
+                <option value="">Tất cả thể loại</option>
+                @foreach (var category in Model.Categories)
+                {
+                    <option value="@category.Value" selected="@(Model.CategoryId?.ToString() == category.Value ? "selected" : null)">@category.Text</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label for="admin-book-stock" class="form-label">Tồn kho</label>
+            <select id="admin-book-stock" name="StockFilter" class="form-select">
+                <option value="all" selected="@(Model.StockFilter == "all" ? "selected" : null)">Tất cả</option>
+                <option value="in_stock" selected="@(Model.StockFilter == "in_stock" ? "selected" : null)">Còn hàng</option>
+                <option value="out_of_stock" selected="@(Model.StockFilter == "out_of_stock" ? "selected" : null)">Hết hàng</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">Lọc sách</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a>
+        </div>
+    </form>
+</search>
+
+@if (Model.Books.Count == 0)
+{
+    <div class="admin-panel">
+        <div class="empty-state">Không có đầu sách nào phù hợp điều kiện lọc.</div>
+    </div>
+}
+else
+{
+    <div class="admin-table-wrap" tabindex="0" role="region" aria-labelledby="books-heading" data-admin-reveal>
+        <table class="admin-table admin-table--stack">
+            <thead>
+                <tr>
+                    <th>Đầu sách</th>
+                    <th>Thể loại</th>
+                    <th class="text-end">Giá bán</th>
+                    <th>Tồn kho</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Books)
+                {
+                    var stockClass = item.StockQuantity == 0
+                        ? "moc-badge--out"
+                        : item.StockQuantity <= 5
+                            ? "moc-badge--low"
+                            : "moc-badge--ok";
+                    var stockText = item.StockQuantity == 0
+                        ? "Hết hàng"
+                        : $"{item.StockQuantity} cuốn";
+                    <tr>
+                        <td data-label="Đầu sách">
+                            <div class="d-flex align-items-center gap-3">
+                                @if (item.ImagePath is not null)
+                                {
+                                    <img src="@item.ImagePath" alt="Bìa @item.Title" class="book-thumb" />
+                                }
+                                else
+                                {
+                                    <span class="book-thumb book-thumb--empty" aria-hidden="true">—</span>
+                                }
+                                <div>
+                                    <div class="book-cell__title">
+                                        <span>@item.Title</span>
+                                        @if (item.IsFeatured)
+                                        {
+                                            <span class="moc-badge moc-badge--featured">Nổi bật</span>
+                                        }
+                                    </div>
+                                    <div class="book-cell__sub">@item.Author · <code>/sach/@item.Slug</code></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td data-label="Thể loại">
+                            <span class="moc-badge moc-badge--neutral">@item.Category.Name</span>
+                        </td>
+                        <td data-label="Giá bán" class="text-end fw-semibold t-num">
+                            @item.Price.ToString("N0") đ
+                        </td>
+                        <td data-label="Tồn kho">
+                            <span class="moc-badge @stockClass t-num">@stockText</span>
+                        </td>
+                        <td data-label="" class="text-end">
+                            <div class="row-actions">
+                                <a class="btn btn-sm btn-outline-secondary" asp-action="Details" asp-route-id="@item.Id">Chi tiết</a>
+                                <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@item.Id">Sửa</a>
+                                <a class="btn btn-sm btn-outline-danger" asp-action="Delete" asp-route-id="@item.Id">Xóa</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="Phân trang sách quản trị" class="mt-4">
+            <ul class="pagination justify-content-center">
+                @for (var i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.Page ? "active" : null)">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-Query="@Model.Query"
+                           asp-route-CategoryId="@Model.CategoryId"
+                           asp-route-StockFilter="@Model.StockFilter"
+                           asp-route-FeaturedFilter="@Model.FeaturedFilter"
+                           asp-route-Page="@i">@i</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}

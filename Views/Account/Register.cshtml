@@ -1,0 +1,51 @@
+@model RegisterViewModel
+@{
+    ViewData["Title"] = "Đăng ký tài khoản";
+    var returnUrl = ViewData["ReturnUrl"] as string;
+}
+
+<div class="wrap">
+    <div class="auth-shell surface-card stack-4">
+        <div class="stack-2">
+            <p class="t-label muted">Tài khoản Nhà sách Mộc</p>
+            <h1>Đăng ký tài khoản</h1>
+            <p class="t-small muted">Tạo tài khoản nhanh để lưu thông tin giao hàng và theo dõi các đơn sách của bạn.</p>
+        </div>
+
+        <form asp-action="Register" asp-route-returnUrl="@returnUrl" method="post" class="stack-3">
+            <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+            <div class="field-group" style="margin-bottom:0">
+                <label class="field-label" asp-for="Email"></label>
+                <input class="input" asp-for="Email" type="email" inputmode="email" autocomplete="email" required />
+                <span class="field-error" asp-validation-for="Email"></span>
+            </div>
+
+            <div class="field-group" style="margin-bottom:0">
+                <label class="field-label" asp-for="Password"></label>
+                <span class="field-hint" id="reg-pass-hint">Tối thiểu 6 ký tự, nên kết hợp chữ hoa, chữ thường và số.</span>
+                <div class="password-wrap">
+                    <input class="input" id="register-password" asp-for="Password" autocomplete="new-password" minlength="6" aria-describedby="reg-pass-hint" required />
+                    <button type="button" class="password-toggle-btn" data-password-toggle="register-password" aria-pressed="false">Hiện</button>
+                </div>
+                <span class="field-error" asp-validation-for="Password"></span>
+            </div>
+
+            <div class="field-group" style="margin-bottom:0">
+                <label class="field-label" asp-for="ConfirmPassword"></label>
+                <div class="password-wrap">
+                    <input class="input" id="register-confirm-password" asp-for="ConfirmPassword" autocomplete="new-password" minlength="6" required />
+                    <button type="button" class="password-toggle-btn" data-password-toggle="register-confirm-password" aria-pressed="false">Hiện</button>
+                </div>
+                <span class="field-error" asp-validation-for="ConfirmPassword"></span>
+            </div>
+
+            <button type="submit" class="btn btn--primary" style="width:100%">Tạo tài khoản</button>
+        </form>
+
+        <p class="t-small muted">
+            Đã có tài khoản?
+            <a class="link" asp-action="Login" asp-route-returnUrl="@returnUrl">Đăng nhập</a>
+        </p>
+    </div>
+</div>

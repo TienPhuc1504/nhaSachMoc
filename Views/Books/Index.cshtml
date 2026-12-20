@@ -1,0 +1,212 @@
+@model BookSearchViewModel
+@{
+    var activeCategoryName = Model.CategoryId.HasValue
+        ? Model.Categories.FirstOrDefault(c => c.Value == Model.CategoryId.Value.ToString())?.Text
+        : null;
+    ViewData["Title"] = activeCategoryName is not null ? $"Sách {activeCategoryName}" : "Cửa hàng sách";
+    ViewData["Description"] = activeCategoryName is not null
+        ? $"Khám phá {Model.TotalItems} đầu sách thể loại {activeCategoryName} tại Nhà sách Mộc. Tìm kiếm tiếng Việt không dấu, xem tồn kho và đặt mua trực tuyến."
+        : $"Khám phá {Model.TotalItems} đầu sách văn học, kinh tế, kỹ năng sống, thiếu nhi và công nghệ tại Nhà sách Mộc. Giao toàn quốc, hỗ trợ COD, VNPAY và PayPal.";
+    var activePriceLabel = !string.IsNullOrEmpty(Model.PriceRange)
+        ? BookSearchViewModel.PriceOptions.FirstOrDefault(p => string.Equals(p.Value, Model.PriceRange, StringComparison.OrdinalIgnoreCase))?.Label
+        : null;
+    var activeFilterCount = (!string.IsNullOrWhiteSpace(Model.Query) ? 1 : 0)
+        + (Model.CategoryId.HasValue ? 1 : 0)
+        + (!string.IsNullOrEmpty(Model.PriceRange) ? 1 : 0);
+}
+
+<div class="wrap stack-5" id="catalog-page">
+    <div class="page-header" data-reveal>
+        <div>
+            <p class="t-label muted">Danh mục trực tuyến</p>
+            <h1>Cửa hàng sách</h1>
+            <p class="page-header__lead">Tìm kiếm theo tên sách hoặc tác giả, chọn nhanh thể loại và lọc theo một khoảng giá.</p>
+        </div>
+        <div class="row-wrap">
+            <button type="button" class="btn btn--secondary btn--sm" data-search-open>
+                <svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+                <span>Tìm nhanh (Ctrl+K)</span>
+            </button>
+            <span class="pill" id="catalog-count-pill">@Model.TotalItems đầu sách phù hợp</span>
+        </div>
+    </div>
+
+    <nav class="chip-bar" id="catalog-chip-bar" aria-label="Chọn nhanh thể loại" data-reveal="fade" style="--reveal-i:1">
+        <a class="chip @(!Model.CategoryId.HasValue ? "is-active" : null)"
+           data-catalog-link
+           asp-action="Index"
+           asp-route-Query="@Model.Query"
+           asp-route-PriceRange="@Model.PriceRange"
+           asp-route-Sort="@Model.Sort">Tất cả</a>
+        @foreach (var category in Model.Categories)
+        {
+            var isCatActive = Model.CategoryId?.ToString() == category.Value;
+            <a class="chip @(isCatActive ? "is-active" : null)"
+               data-catalog-link
+               asp-action="Index"
+               asp-route-Query="@Model.Query"
+               asp-route-CategoryId="@category.Value"
+               asp-route-PriceRange="@Model.PriceRange"
+               asp-route-Sort="@Model.Sort">@category.Text</a>
+        }
+    </nav>
+
+    <div class="catalog-layout">
+        <aside aria-label="Bộ lọc tìm kiếm">
+            <search>
+            <details class="filter-drawer" id="catalog-filter-drawer" open>
+                <summary class="filter-drawer__summary">
+                    <span>Bộ lọc &amp; khoảng giá@(activeFilterCount > 0 ? $" ({activeFilterCount} đang bật)" : "")</span>
+                    <span class="t-small muted">Chạm để mở/đóng</span>
+                </summary>
+                <form method="get" asp-action="Index" class="filter-box" data-filter-form>
+                    <div class="field-group" style="margin-bottom:0">
+                        <label class="field-label" for="catalog-query">Từ khóa (tên sách, tác giả)</label>
+                        <input id="catalog-query" class="input" type="search" name="Query" value="@Model.Query" placeholder="Ví dụ: Đắc Nhân Tâm hoặc dac nhan tam" />
+                    </div>
+
+                    <div class="field-group" style="margin-bottom:0">
+                        <label class="field-label" for="catalog-category">Thể loại</label>
+                        <select id="catalog-category" class="select" name="CategoryId" data-auto-submit>
+                            <option value="">Tất cả thể loại</option>
+                            @foreach (var category in Model.Categories)
+                            {
+                                var isSelected = Model.CategoryId?.ToString() == category.Value;
+                                <option value="@category.Value" selected="@(isSelected ? "selected" : null)">@category.Text</option>
+                            }
+                        </select>
+                    </div>
+
+                    <fieldset class="field-group" style="border:0;padding:0;margin:0">
+                        <legend class="field-label" style="margin-bottom:var(--s-2)">Khoảng giá</legend>
+                        <div class="radio-list">
+                            @foreach (var option in BookSearchViewModel.PriceOptions)
+                            {
+                                var isChecked = string.IsNullOrEmpty(option.Value)
+                                    ? string.IsNullOrEmpty(Model.PriceRange)
+                                    : string.Equals(Model.PriceRange, option.Value, StringComparison.OrdinalIgnoreCase);
+                                <label class="radio-option">
+                                    <input type="radio" name="PriceRange" value="@option.Value" checked="@(isChecked ? "checked" : null)" data-auto-submit />
+                                    <span>@option.Label</span>
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+
+                    <div class="field-group" style="margin-bottom:0">
+                        <label class="field-label" for="catalog-sort">Sắp xếp</label>
+                        <select id="catalog-sort" class="select" name="Sort" data-auto-submit>
+                            <option value="newest" selected="@(Model.Sort == "newest" ? "selected" : null)">Mới nhất</option>
+                            <option value="price_asc" selected="@(Model.Sort == "price_asc" ? "selected" : null)">Giá từ thấp đến cao</option>
+                            <option value="price_desc" selected="@(Model.Sort == "price_desc" ? "selected" : null)">Giá từ cao đến thấp</option>
+                            <option value="title_asc" selected="@(Model.Sort == "title_asc" ? "selected" : null)">Tên sách A–Z</option>
+                        </select>
+                    </div>
+
+                    <div class="stack-2">
+                        <button type="submit" class="btn btn--primary" style="width:100%">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 5h16l-6.2 7.2v5.3l-3.6 1.8v-7.1L4 5z" />
+                            </svg>
+                            <span>Áp dụng bộ lọc</span>
+                        </button>
+                        <a class="btn btn--secondary" style="width:100%" asp-action="Index" data-catalog-link>
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7" />
+                                <path d="M4 4v4.7h4.7" />
+                            </svg>
+                            <span>Đặt lại bộ lọc</span>
+                        </a>
+                    </div>
+                </form>
+            </details>
+            </search>
+        </aside>
+
+        <div id="catalog-results" class="catalog-results">
+            @if (activeFilterCount > 0)
+            {
+                <div class="catalog-toolbar">
+                    <div class="active-chips">
+                        <span class="t-small muted">Đang lọc (@Model.TotalItems):</span>
+                        @if (!string.IsNullOrWhiteSpace(Model.Query))
+                        {
+                            <a class="active-chip"
+                               data-catalog-link
+                               asp-action="Index"
+                               asp-route-CategoryId="@Model.CategoryId"
+                               asp-route-PriceRange="@Model.PriceRange"
+                               asp-route-Sort="@Model.Sort">
+                                Từ khóa: “@Model.Query” ×
+                            </a>
+                        }
+                        @if (!string.IsNullOrEmpty(activeCategoryName))
+                        {
+                            <a class="active-chip"
+                               data-catalog-link
+                               asp-action="Index"
+                               asp-route-Query="@Model.Query"
+                               asp-route-PriceRange="@Model.PriceRange"
+                               asp-route-Sort="@Model.Sort">
+                                Thể loại: @activeCategoryName ×
+                            </a>
+                        }
+                        @if (!string.IsNullOrEmpty(activePriceLabel))
+                        {
+                            <a class="active-chip"
+                               data-catalog-link
+                               asp-action="Index"
+                               asp-route-Query="@Model.Query"
+                               asp-route-CategoryId="@Model.CategoryId"
+                               asp-route-Sort="@Model.Sort">
+                                Giá: @activePriceLabel ×
+                            </a>
+                        }
+                    </div>
+                    <a class="link t-small" asp-action="Index" data-catalog-link>Xóa tất cả</a>
+                </div>
+            }
+
+            @if (Model.Books.Count == 0)
+            {
+                <div class="surface-card stack-3">
+                    <h2>Không tìm thấy sách phù hợp</h2>
+                    <p class="muted">Hãy thử lại với từ khóa khác hoặc mở rộng mức giá đang chọn.</p>
+                    <div>
+                        <a class="btn btn--primary" asp-action="Index" data-catalog-link>Xem tất cả sách</a>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="book-grid book-grid--catalog">
+                    @foreach (var book in Model.Books)
+                    {
+                        <partial name="_BookCard" model="book" />
+                    }
+                </div>
+
+                @if (Model.TotalPages > 1)
+                {
+                    <nav class="pagination" aria-label="Phân trang sách">
+                        @for (var i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <a class="page-link @(i == Model.Page ? "is-active" : null)"
+                               data-catalog-link
+                               data-catalog-page
+                               asp-action="Index"
+                               asp-route-Query="@Model.Query"
+                               asp-route-CategoryId="@Model.CategoryId"
+                               asp-route-PriceRange="@Model.PriceRange"
+                               asp-route-Sort="@Model.Sort"
+                               asp-route-Page="@i">@i</a>
+                        }
+                    </nav>
+                }
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,24 @@
+@{
+    ViewData["Title"] = "Thanh toán chưa hoàn tất";
+    var reason = ViewBag.Reason as string ?? "Giao dịch thanh toán trực tuyến chưa được hoàn tất hoặc đã bị hủy.";
+}
+
+<div class="wrap stack-5">
+    <div class="page-header">
+        <div>
+            <p class="t-label muted">Kết quả giao dịch</p>
+            <h1>Thanh toán chưa hoàn tất</h1>
+            <p class="page-header__lead">Đơn hàng chưa bị trừ tồn kho và giỏ hàng của bạn vẫn được giữ nguyên.</p>
+        </div>
+        <span class="status-badge payment-badge--failed">Chưa thanh toán</span>
+    </div>
+
+    <div class="surface-card stack-4" style="max-width:680px">
+        <p>@reason</p>
+        <p class="t-small muted">Bạn có thể thử thanh toán lại bằng VNPAY, PayPal hoặc chuyển sang thanh toán khi nhận hàng (COD).</p>
+        <div class="row-wrap">
+            <a class="btn btn--primary" asp-action="Checkout">Thử thanh toán lại</a>
+            <a class="btn btn--secondary" asp-controller="Cart" asp-action="Index">Quay lại giỏ hàng</a>
+        </div>
+    </div>
+</div>

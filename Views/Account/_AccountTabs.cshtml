@@ -1,0 +1,48 @@
+@{
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var isProfile = string.Equals(currentController, "Account", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(currentAction, "Profile", StringComparison.OrdinalIgnoreCase);
+    var isAddresses = string.Equals(currentController, "Account", StringComparison.OrdinalIgnoreCase)
+        && (string.Equals(currentAction, "Addresses", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(currentAction, "SaveAddress", StringComparison.OrdinalIgnoreCase));
+    var isOrders = string.Equals(currentController, "Orders", StringComparison.OrdinalIgnoreCase);
+    var addressCount = ViewBag.AddressCount as int?;
+}
+
+<nav class="account-tabs" aria-label="Điều hướng khu vực tài khoản">
+    <a class="account-tab @(isProfile ? "is-active" : null)"
+       aria-current="@(isProfile ? "page" : null)"
+       asp-controller="Account" asp-action="Profile">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.8" />
+            <path d="M5 20a7 7 0 0 1 14 0" />
+        </svg>
+        <span>Thông tin cá nhân</span>
+    </a>
+
+    <a class="account-tab @(isAddresses ? "is-active" : null)"
+       aria-current="@(isAddresses ? "page" : null)"
+       asp-controller="Account" asp-action="Addresses">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11z" />
+            <circle cx="12" cy="10" r="2.3" />
+        </svg>
+        <span>Sổ địa chỉ</span>
+        @if (addressCount.HasValue)
+        {
+            <span class="account-tab__count">@addressCount.Value</span>
+        }
+    </a>
+
+    <a class="account-tab @(isOrders ? "is-active" : null)"
+       aria-current="@(isOrders ? "page" : null)"
+       asp-controller="Orders" asp-action="Index">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 4h12l1.5 4.5H4.5L6 4z" />
+            <path d="M4.5 8.5v10a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-10" />
+            <path d="M9.5 12.5h5" />
+        </svg>
+        <span>Đơn hàng của tôi</span>
+    </a>
+</nav>

@@ -1,0 +1,68 @@
+@model IEnumerable<MVC_nhaSach.Areas.Admin.ViewModels.UserRoleViewModel>
+@{
+    ViewData["Title"] = "Quản lý người dùng";
+    var users = Model.ToList();
+    var adminCount = users.Count(u => u.IsAdmin);
+}
+
+<div class="page-heading">
+    <div>
+        <div class="admin-kicker">Phân quyền hệ thống</div>
+        <h1 id="users-heading">Người dùng</h1>
+        <p class="page-heading__lead t-num">Tổng @users.Count tài khoản, trong đó có @adminCount tài khoản quản trị.</p>
+    </div>
+</div>
+
+<div class="admin-table-wrap" tabindex="0" role="region" aria-labelledby="users-heading" data-admin-reveal>
+    <table class="admin-table admin-table--stack">
+        <thead>
+            <tr>
+                <th>Tài khoản</th>
+                <th>Vai trò</th>
+                <th class="text-end">Quản lý quyền Admin</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in users)
+            {
+                var actionText = user.IsAdmin ? "gỡ quyền Admin của" : "cấp quyền Admin cho";
+                var initial = !string.IsNullOrWhiteSpace(user.Email) ? char.ToUpperInvariant(user.Email[0]) : 'U';
+                <tr>
+                    <td data-label="Tài khoản">
+                        <div class="user-cell">
+                            <span class="user-cell__avatar" aria-hidden="true">@initial</span>
+                            <span class="fw-medium">@user.Email</span>
+                        </div>
+                    </td>
+                    <td data-label="Vai trò">
+                        @if (user.Roles.Count == 0)
+                        {
+                            <span class="text-muted small">Chưa gán vai trò</span>
+                        }
+                        else
+                        {
+                            <div class="d-inline-flex flex-wrap gap-1">
+                                @foreach (var role in user.Roles)
+                                {
+                                    var roleBadge = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
+                                        ? "moc-badge--admin"
+                                        : "moc-badge--customer";
+                                    <span class="moc-badge @roleBadge">@role</span>
+                                }
+                            </div>
+                        }
+                    </td>
+                    <td data-label="" class="text-end">
+                        <form asp-action="SetAdmin" method="post" class="d-inline" data-confirm="Bạn có chắc chắn muốn @actionText tài khoản @user.Email?">
+                            <input type="hidden" name="id" value="@user.Id" />
+                            <input type="hidden" name="makeAdmin" value="@(!user.IsAdmin ? "true" : "false")" />
+                            <button class="btn btn-sm @(user.IsAdmin ? "btn-outline-danger" : "btn-outline-primary")" type="submit">
+                                @(user.IsAdmin ? "Gỡ quyền Admin" : "Cấp quyền Admin")
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

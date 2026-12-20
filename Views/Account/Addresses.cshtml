@@ -1,0 +1,179 @@
+@model AddressBookViewModel
+@{
+    ViewData["Title"] = "Sổ địa chỉ giao hàng";
+    var presets = new[] { "Nhà riêng", "Văn phòng", "Khác" };
+}
+
+<div class="wrap stack-5">
+    <div class="page-header" data-reveal>
+        <div>
+            <h1>Sổ địa chỉ giao hàng</h1>
+            <p class="page-header__lead">
+                Lưu tối đa @Model.MaxAddresses địa chỉ (@Model.Addresses.Count / @Model.MaxAddresses đang dùng). Địa chỉ mặc định được tự động điền khi bạn chọn “Giao cho tôi”.
+            </p>
+        </div>
+        <div class="row-wrap">
+            @if (Model.CanAddMore)
+            {
+                <button type="button" class="btn btn--primary" data-address-add>
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    <span>Thêm địa chỉ mới</span>
+                </button>
+            }
+            else
+            {
+                <span class="pill">Đã đạt giới hạn @Model.MaxAddresses/@Model.MaxAddresses địa chỉ</span>
+            }
+        </div>
+    </div>
+
+    <partial name="_AccountTabs" />
+
+    @if (Model.Addresses.Count == 0)
+    {
+        <div class="surface-card stack-3" data-reveal="scale" style="--reveal-i:1">
+            <h2 class="summary-card__title">Chưa có địa chỉ nào được lưu</h2>
+            <p class="muted" style="margin:0">Thêm địa chỉ nhà riêng, văn phòng hoặc người thân để điền nhanh chỉ với một chạm khi đặt sách.</p>
+            <div>
+                <button type="button" class="btn btn--primary" data-address-add>
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    <span>Thêm địa chỉ đầu tiên</span>
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="address-grid">
+            @foreach (var item in Model.Addresses)
+            {
+                <article class="address-card @(item.IsDefault ? "address-card--default" : null)" data-reveal>
+                    <div class="address-card__top">
+                        <div class="row-wrap" style="gap:var(--s-2)">
+                            <span class="address-label-pill">@item.Label</span>
+                            @if (item.IsDefault)
+                            {
+                                <span class="address-default-badge">Mặc định</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="address-card__body stack-1">
+                        <h2 class="address-card__name">@item.RecipientName</h2>
+                        <span class="t-small muted address-card__phone">@item.Phone</span>
+                        <p class="t-small address-card__line">@item.AddressLine</p>
+                    </div>
+
+                    <div class="address-card__actions">
+                        @if (!item.IsDefault)
+                        {
+                            <form asp-action="SetDefaultAddress" method="post">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn--secondary btn--sm">Đặt mặc định</button>
+                            </form>
+                        }
+
+                        <button type="button"
+                                class="btn btn--secondary btn--sm"
+                                data-address-edit
+                                data-id="@item.Id"
+                                data-label="@item.Label"
+                                data-recipient="@item.RecipientName"
+                                data-phone="@item.Phone"
+                                data-address="@item.AddressLine"
+                                data-default="@(item.IsDefault ? "true" : "false")">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 20h9" />
+                                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                            </svg>
+                            <span>Sửa</span>
+                        </button>
+
+                        <form asp-action="DeleteAddress" method="post"
+                              data-confirm="Bạn có chắc chắn muốn xóa địa chỉ “@item.Label — @item.RecipientName”?">
+                            <input type="hidden" name="id" value="@item.Id" />
+                            <button type="submit" class="btn btn--danger-outline btn--sm">
+                                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M4 7h16" />
+                                    <path d="M9 7V4.8a.8.8 0 0 1 .8-.8h4.4a.8.8 0 0 1 .8.8V7" />
+                                    <path d="M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7" />
+                                </svg>
+                                <span>Xóa</span>
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</div>
+
+<dialog id="address-dialog"
+        class="moc-dialog moc-dialog--address"
+        closedby="any"
+        aria-labelledby="address-dialog-title"
+        data-auto-open="@(Model.OpenModal ? "true" : "false")"
+        data-default-recipient="@Model.Form.RecipientName"
+        data-default-phone="@Model.Form.Phone"
+        data-force-default="@(Model.Addresses.Count == 0 ? "true" : "false")">
+    <div class="moc-dialog__head">
+        <div>
+            <p class="t-label muted" style="margin-bottom:2px">Sổ địa chỉ Nhà sách Mộc</p>
+            <h2 id="address-dialog-title" class="qv-title">@(Model.Form.Id > 0 ? "Chỉnh sửa địa chỉ" : "Thêm địa chỉ mới")</h2>
+        </div>
+        <button type="button" class="moc-dialog__close" data-dialog-close aria-label="Đóng hộp thoại địa chỉ">×</button>
+    </div>
+
+    <form asp-action="SaveAddress" method="post" class="stack-4" id="address-book-form">
+        <input type="hidden" asp-for="Form.Id" id="addr-id" />
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+        <div class="field-group" style="margin-bottom:0">
+            <label class="field-label" asp-for="Form.Label">Nhãn phân loại <span aria-hidden="true">*</span></label>
+            <div class="label-chips" role="group" aria-label="Chọn nhanh nhãn địa chỉ">
+                @foreach (var preset in presets)
+                {
+                    <button type="button"
+                            class="label-chip @(string.Equals(Model.Form.Label, preset, StringComparison.OrdinalIgnoreCase) ? "is-active" : null)"
+                            data-label-preset="@preset">@preset</button>
+                }
+            </div>
+            <input class="input" asp-for="Form.Label" id="addr-label" maxlength="30" placeholder="Ví dụ: Nhà riêng, Văn phòng, Nhà ba mẹ..." required />
+            <span class="field-error" asp-validation-for="Form.Label"></span>
+        </div>
+
+        <div class="checkout-field-row">
+            <div class="field-group" style="margin-bottom:0">
+                <label class="field-label" asp-for="Form.RecipientName">Họ tên người nhận <span aria-hidden="true">*</span></label>
+                <input class="input" asp-for="Form.RecipientName" id="addr-recipient" autocomplete="name" required />
+                <span class="field-error" asp-validation-for="Form.RecipientName"></span>
+            </div>
+
+            <div class="field-group" style="margin-bottom:0">
+                <label class="field-label" asp-for="Form.Phone">Số điện thoại <span aria-hidden="true">*</span></label>
+                <input class="input" asp-for="Form.Phone" id="addr-phone" autocomplete="tel" inputmode="tel" minlength="8" maxlength="20" required />
+                <span class="field-error" asp-validation-for="Form.Phone"></span>
+            </div>
+        </div>
+
+        <div class="field-group" style="margin-bottom:0">
+            <label class="field-label" asp-for="Form.AddressLine">Địa chỉ chi tiết <span aria-hidden="true">*</span></label>
+            <textarea class="textarea" asp-for="Form.AddressLine" id="addr-line" autocomplete="street-address" rows="3" placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố" required></textarea>
+            <span class="field-error" asp-validation-for="Form.AddressLine"></span>
+        </div>
+
+        <label class="address-default-check" for="addr-default">
+            <input type="checkbox" asp-for="Form.IsDefault" id="addr-default" />
+            <span>Đặt làm địa chỉ giao hàng mặc định</span>
+        </label>
+
+        <div class="row-wrap" style="justify-content:flex-end">
+            <button type="button" class="btn btn--secondary" data-dialog-close>Hủy</button>
+            <button type="submit" class="btn btn--primary" id="addr-submit-btn">@(Model.Form.Id > 0 ? "Lưu cập nhật" : "Lưu địa chỉ")</button>
+        </div>
+    </form>
+</dialog>

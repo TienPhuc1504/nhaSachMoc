@@ -1,0 +1,30 @@
+@model Category
+@{
+    ViewData["Title"] = $"Thể loại {Model.Name}";
+}
+
+<div class="page-heading">
+    <div>
+        <div class="admin-kicker">Chi tiết thể loại</div>
+        <h1>@Model.Name</h1>
+    </div>
+    <div class="page-heading__actions">
+        <a class="btn btn-primary" asp-action="Edit" asp-route-id="@Model.Id">Chỉnh sửa</a>
+        <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a>
+    </div>
+</div>
+
+<section class="admin-panel" data-admin-reveal>
+    <div class="admin-panel__body">
+        <dl class="detail-dl">
+            <dt>Tên thể loại</dt>
+            <dd class="fw-semibold">@Model.Name</dd>
+
+            <dt>Mô tả</dt>
+            <dd>@(Model.Description ?? "—")</dd>
+
+            <dt>Số đầu sách</dt>
+            <dd><span class="moc-badge moc-badge--neutral t-num">@Model.Books.Count đầu sách</span></dd>
+        </dl>
+    </div>
+</section>

@@ -1,0 +1,380 @@
+@using Microsoft.Extensions.Options
+@using MVC_nhaSach.Services
+@inject IOptions<SiteIntegrationsOptions> SiteIntegrations
+@{
+    var integrations = SiteIntegrations.Value;
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var isHomePage = string.Equals(controller, "Home", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(action, "Index", StringComparison.OrdinalIgnoreCase);
+    var rawTitle = ViewData["Title"]?.ToString();
+    var pageTitle = isHomePage
+        ? "Nhà sách Mộc — Sách giấy tuyển chọn giao tận nơi"
+        : !string.IsNullOrWhiteSpace(rawTitle) && rawTitle.Contains("Nhà sách Mộc", StringComparison.OrdinalIgnoreCase)
+            ? rawTitle
+            : $"{rawTitle} — Nhà sách Mộc";
+    var pageDescription = ViewData["Description"]?.ToString()
+        ?? "Nhà sách trực tuyến Nhà sách Mộc: tuyển chọn sách văn học, kinh tế, kỹ năng sống và thiếu nhi, giao toàn quốc và thanh toán COD, VNPAY, PayPal.";
+    var baseUrl = $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var canonicalUrl = ViewData["CanonicalUrl"]?.ToString() ?? $"{baseUrl}{Context.Request.Path}";
+    var ogTitle = ViewData["OgTitle"]?.ToString() ?? pageTitle;
+    var ogDescription = ViewData["OgDescription"]?.ToString() ?? pageDescription;
+    var ogType = ViewData["OgType"]?.ToString() ?? "website";
+    var rawOgImage = ViewData["OgImage"]?.ToString() ?? "/assets/img/photo-f61756279-1280.jpg";
+    var ogImage = rawOgImage.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+        || rawOgImage.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        ? rawOgImage
+        : $"{baseUrl}{(rawOgImage.StartsWith('/') ? rawOgImage : "/" + rawOgImage)}";
+    var ogImageAlt = ViewData["OgImageAlt"]?.ToString() ?? ogTitle;
+}
+<!doctype html>
+<html lang="vi" data-type="product" data-radius="soft" data-buttons="solid" data-motion>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>@pageTitle</title>
+    <meta name="description" content="@pageDescription" />
+    <link rel="canonical" href="@canonicalUrl" />
+    <meta name="site-kind" content="other" />
+    <meta name="page-type" content="product" />
+    <meta name="theme-color" content="#f6f1e7" />
+    <meta property="og:site_name" content="Nhà sách Mộc" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:type" content="@ogType" />
+    <meta property="og:title" content="@ogTitle" />
+    <meta property="og:description" content="@ogDescription" />
+    <meta property="og:url" content="@canonicalUrl" />
+    <meta property="og:image" content="@ogImage" />
+    <meta property="og:image:alt" content="@ogImageAlt" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@ogTitle" />
+    <meta name="twitter:description" content="@ogDescription" />
+    <meta name="twitter:image" content="@ogImage" />
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    @await RenderSectionAsync("StructuredData", required: false)
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..700&family=Hanken+Grotesk:wght@400..700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/assets/system.css" />
+    <link rel="stylesheet" href="~/assets/ui/cards.css" />
+    <link rel="stylesheet" href="~/assets/motion/motion.css" />
+    <link rel="stylesheet" href="~/assets/backgrounds/backgrounds.css" />
+    <link rel="stylesheet" href="~/assets/layout/layout.css" />
+    <link rel="stylesheet" href="~/assets/icons/icon.css" />
+    <style>
+    :root {
+      --p-bg: #f6f1e7; --p-surface: #ebe3d4; --p-ink: #2b241e; --p-muted: #6a5f54;
+      --p-accent: #a3472b; --p-accent-ink: #ffffff; --p-action: #a3472b; --p-action-ink: #ffffff;
+      --p-inv-bg: #2b241e; --p-inv-surface: #37302a; --p-inv-ink: #f6f1e7; --p-inv-muted: #a29c94;
+      --p-inv-accent: #f6f1e7; --p-inv-accent-ink: #2b241e; --p-inv-action: #f6f1e7; --p-inv-action-ink: #2b241e;
+      --font-display: "Newsreader", Georgia, serif;
+      --font-text: "Hanken Grotesk", system-ui, sans-serif;
+      --display-weight: 400;
+      --display-tracking: -0.018em;
+      --display-tracking-xl: -0.025em;
+      --ly-scale: 1.06;
+    }
+    </style>
+    <link rel="stylesheet" href="~/lib/lenis/lenis.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/storefront-pages.css" asp-append-version="true" />
+    <script>document.documentElement.classList.add('m-enter','reveal-ready');setTimeout(()=>{document.documentElement.classList.add('m-enter-done');if(!window.__mocRevealBooted)document.documentElement.classList.remove('reveal-ready');},1800)</script>
+    <script src="~/assets/backgrounds/backgrounds.js"></script>
+    @if (isHomePage)
+    {
+        <script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+        <link rel="modulepreload" href="~/assets/moments/moments.js" />
+        <link rel="modulepreload" href="~/assets/moments/lib.js" />
+        <link rel="modulepreload" href="~/assets/moments/pinned-chapters/moment.js" />
+        <link rel="modulepreload" href="~/assets/moments/word-highlight/moment.js" />
+    }
+</head>
+<body class="@(isHomePage ? null : "is-inner-page")">
+    <header class="nav">
+        <div class="wrap nav__bar">
+            <a class="skip-link" href="#top">Chuyển tới nội dung</a>
+            <a class="nav__logo" asp-area="" asp-controller="Home" asp-action="Index">
+                <span class="mark" data-mark="stack" aria-hidden="true"></span>Nhà sách Mộc
+            </a>
+            <nav class="nav__links" aria-label="Điều hướng chính">
+                <div class="nav__item">
+                    <a class="nav__link" asp-area="" asp-controller="Books" asp-action="Index" aria-current="@(!isHomePage && controller == "Books" ? "page" : null)">
+                        Cửa hàng
+                        <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </a>
+                    <div class="nav__menu">
+                        @await Component.InvokeAsync("CategoryMenu")
+                    </div>
+                </div>
+                <div class="nav__item">
+                    <a class="nav__link" asp-area="" asp-controller="Home" asp-action="About" aria-current="@(!isHomePage && controller == "Home" && action == "About" ? "page" : null)">Giới thiệu</a>
+                </div>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <div class="nav__item">
+                        <a class="nav__link" asp-area="" asp-controller="Orders" asp-action="Index" aria-current="@(!isHomePage && controller == "Orders" ? "page" : null)">Đơn hàng</a>
+                    </div>
+                }
+                else
+                {
+                    <div class="nav__item">
+                        <a class="nav__link" asp-area="" asp-controller="Home" asp-action="Privacy" aria-current="@(!isHomePage && controller == "Home" && action == "Privacy" ? "page" : null)">Chính sách</a>
+                    </div>
+                }
+            </nav>
+            <div class="nav__actions">
+                <button type="button" class="nav-search-btn" data-search-open aria-label="Tìm nhanh sách (Ctrl+K)">
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.7"/>
+                        <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                    </svg>
+                    <span>Tìm sách</span>
+                    <kbd class="nav-search-btn__kbd">Ctrl K</kbd>
+                </button>
+                @await Component.InvokeAsync("CartSummary")
+                <partial name="_LoginPartial" />
+                <a class="btn btn--primary" asp-area="" asp-controller="Books" asp-action="Index">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H2V5.5z" />
+                        <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5H22V5.5z" />
+                    </svg>
+                    <span>Xem tủ sách</span>
+                </a>
+            </div>
+            @await Component.InvokeAsync("CartSummary", new { compact = true })
+            <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Mở menu">
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <main id="top">
+        <partial name="_Alert" />
+        @RenderBody()
+    </main>
+
+    <footer class="footer closing @(isHomePage ? "has-sunrise" : null)" id="contact" aria-labelledby="@(isHomePage ? "close-h" : null)">
+        <div class="wrap">
+            @await RenderSectionAsync("ClosingCta", required: false)
+            @if (integrations.MailChimp.IsEnabled)
+            {
+                <section class="newsletter-band" aria-labelledby="newsletter-heading" data-reveal="scale" style="--reveal-i:0">
+                    <div class="newsletter-band__copy stack-2">
+                        <p class="t-label muted">Bản tin Nhà sách Mộc</p>
+                        <h2 id="newsletter-heading" class="newsletter-band__title">Nhận tin sách mới và ưu đãi đọc sách</h2>
+                        <p id="newsletter-hint" class="t-small muted">Đăng ký email để nhận gợi ý đầu sách tuyển chọn và chương trình ưu đãi định kỳ qua MailChimp.</p>
+                    </div>
+                    <form asp-area=""
+                          asp-controller="Newsletter"
+                          asp-action="Subscribe"
+                          method="post"
+                          class="newsletter-form"
+                          aria-labelledby="newsletter-heading"
+                          data-newsletter-form>
+                        <div class="newsletter-form__row">
+                            <div class="newsletter-form__field">
+                                <label class="field-label" for="newsletter-email">Địa chỉ email <span aria-hidden="true">*</span></label>
+                                <input id="newsletter-email"
+                                       name="Email"
+                                       type="email"
+                                       inputmode="email"
+                                       autocomplete="email"
+                                       autocorrect="off"
+                                       autocapitalize="none"
+                                       spellcheck="false"
+                                       enterkeyhint="send"
+                                       class="input"
+                                       placeholder="tenban@gmail.com"
+                                       aria-describedby="newsletter-hint"
+                                       required />
+                            </div>
+                            <button type="submit" class="btn btn--primary newsletter-form__submit">
+                                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 4L10 15" />
+                                    <path d="M21 4l-6.5 17-3.5-7.5L3.5 10 21 4z" />
+                                </svg>
+                                <span data-btn-label>Đăng ký nhận tin</span>
+                            </button>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(integrations.MailChimp.HoneypotFieldName))
+                        {
+                            <div class="newsletter-honeypot" aria-hidden="true">
+                                <input type="text" name="@integrations.MailChimp.HoneypotFieldName" tabindex="-1" value="" autocomplete="off" />
+                            </div>
+                        }
+                        <p id="newsletter-status" class="newsletter-status" role="status" aria-live="polite" hidden></p>
+                    </form>
+                </section>
+            }
+            <div class="closing__links">
+                <div class="grid">
+                    <div class="span-4 stack-3" data-reveal style="--reveal-i:0">
+                        <a class="nav__logo" asp-area="" asp-controller="Home" asp-action="Index">
+                            <span class="mark" data-mark="stack" aria-hidden="true"></span>Nhà sách Mộc
+                        </a>
+                        <p class="footer__lede">Nhà sách trực tuyến tuyển chọn sách giấy giao tận nơi, hỗ trợ thanh toán COD, VNPAY và PayPal.</p>
+                        <p class="t-small muted">Địa chỉ liên hệ: 95/94/6/7, Lê Văn Lương, Khu Phố 1, Phường Tân Hưng, Thành phố Hồ Chí Minh</p>
+                    </div>
+                    <div class="span-2 start-6 footer__col" data-reveal style="--reveal-i:1">
+                        <h3>Cửa hàng</h3>
+                        <ul>
+                            <li><a asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a></li>
+                            <li><a asp-area="" asp-controller="Books" asp-action="Index">Tất cả sách</a></li>
+                            <li><a asp-area="" asp-controller="Cart" asp-action="Index">Giỏ hàng</a></li>
+                        </ul>
+                    </div>
+                    <div class="span-2 footer__col" data-reveal style="--reveal-i:2">
+                        <h3>Tài khoản</h3>
+                        <ul>
+                            @if (User.Identity?.IsAuthenticated == true)
+                            {
+                                <li><a asp-area="" asp-controller="Orders" asp-action="Index">Đơn hàng của tôi</a></li>
+                                <li><a asp-area="" asp-controller="Account" asp-action="Profile">Hồ sơ cá nhân</a></li>
+                            }
+                            else
+                            {
+                                <li><a asp-area="" asp-controller="Account" asp-action="Login">Đăng nhập</a></li>
+                                <li><a asp-area="" asp-controller="Account" asp-action="Register">Đăng ký</a></li>
+                            }
+                        </ul>
+                    </div>
+                    <div class="span-3 footer__col" data-reveal style="--reveal-i:3">
+                        <h3>Thông tin</h3>
+                        <ul>
+                            <li><a asp-area="" asp-controller="Home" asp-action="About">Giới thiệu nhóm LXM</a></li>
+                            <li><a asp-area="" asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="footer__legal">
+                    <span>&copy; 2026 Nhà sách Mộc &nbsp; <a asp-area="" asp-controller="Home" asp-action="Privacy">Bảo mật</a></span>
+                    <div class="socials"></div>
+                    <a class="credits" asp-area="" asp-controller="Home" asp-action="Credits">Nguồn ảnh từ Wikimedia Commons</a>
+                </div>
+                <div id="toast-region" class="toast-region" role="region" aria-label="Thông báo"></div>
+                <div id="a11y-announcer" class="visually-hidden" aria-live="polite"></div>
+            </div>
+        </div>
+        @if (isHomePage)
+        {
+            <div class="foot-sunrise">
+                <div class="fs-glow" aria-hidden="true"></div>
+                <div class="wrap">
+                    <div class="fs-word" aria-label="Nhà Sách Mộc">
+                        <span class="fs-word__clip" aria-hidden="true"><span class="fs-ch">N</span><span class="fs-ch">h</span><span class="fs-ch">à</span><span class="fs-space">&nbsp;</span><span class="fs-ch">S</span><span class="fs-ch">á</span><span class="fs-ch">c</span><span class="fs-ch">h</span><span class="fs-space">&nbsp;</span><span class="fs-ch">M</span><span class="fs-ch">ộ</span><span class="fs-ch">c</span></span>
+                    </div>
+                </div>
+            </div>
+        }
+    </footer>
+
+    <!-- Native Modal Quick-Search Command Palette (dialog + light-dismiss + instant suggestions) -->
+    <dialog id="search-palette" class="moc-dialog moc-dialog--search" closedby="any" aria-labelledby="search-palette-title">
+        <div class="moc-dialog__head">
+            <span id="search-palette-title" class="pill">Tìm nhanh tủ sách · Hỗ trợ tiếng Việt không dấu</span>
+            <button type="button" class="moc-dialog__close" data-dialog-close aria-label="Đóng hộp thoại tìm sách">×</button>
+        </div>
+        <form asp-area="" asp-controller="Books" asp-action="Index" method="get" class="search-palette__form" id="search-palette-form">
+            <label class="visually-hidden" for="search-palette-input">Nhập tên sách hoặc tác giả</label>
+            <div class="search-palette__input-wrap">
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.7"/>
+                    <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                </svg>
+                <input id="search-palette-input" name="Query" type="search" class="search-palette__input"
+                       placeholder="Gõ tên sách hoặc tác giả (ví dụ: nha gia kim, nguyen nhat anh)..."
+                       autocomplete="off" autofocus />
+                <button type="submit" class="btn btn--primary btn--sm">Tìm tất cả</button>
+            </div>
+        </form>
+        <div class="stack-2" style="margin-top:var(--s-4)">
+            <p id="search-palette-status" class="t-label muted" aria-live="polite">Gợi ý đọc nhiều</p>
+            <div id="search-palette-results" class="search-results"></div>
+        </div>
+    </dialog>
+
+    <!-- Native Modal Quick-View Book Dialog (dialog + light-dismiss-a-dialog + animate-to-from-top-layer) -->
+    <dialog id="book-quickview" class="moc-dialog moc-dialog--quickview" closedby="any" aria-labelledby="qv-title">
+        <div class="moc-dialog__head">
+            <span id="qv-category" class="pill">Thể loại</span>
+            <button type="button" class="moc-dialog__close" data-dialog-close aria-label="Đóng hộp thoại xem nhanh">×</button>
+        </div>
+        <div class="qv-grid">
+            <div class="qv-cover" id="qv-cover-wrap"></div>
+            <div class="stack-3">
+                <h2 id="qv-title" class="qv-title">Tên sách</h2>
+                <p id="qv-author" class="t-small muted">Tác giả</p>
+                <div id="qv-price" class="qv-price">0 đ</div>
+                <p id="qv-desc" class="t-small qv-desc"></p>
+                <p id="qv-stock" class="t-small muted"></p>
+                <form id="qv-add-form" asp-area="" asp-controller="Cart" asp-action="Add" method="post" class="qv-form" data-ajax-cart="add">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="bookId" id="qv-book-id" value="" />
+                    <div class="stepper" data-stepper>
+                        <button type="button" class="stepper__btn" data-step="-1" aria-label="Giảm số lượng">−</button>
+                        <input id="qv-qty" name="quantity" type="number" class="stepper__input" value="1" min="1" max="1" aria-label="Số lượng mua" />
+                        <button type="button" class="stepper__btn" data-step="1" aria-label="Tăng số lượng">+</button>
+                    </div>
+                    <button type="submit" id="qv-submit" class="btn btn--primary">
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="9" cy="20" r="1.4" />
+                            <circle cx="17.5" cy="20" r="1.4" />
+                            <path d="M2.5 4h2.8l2.1 10.6a1.5 1.5 0 0 0 1.47 1.2h9.33a1.5 1.5 0 0 0 1.46-1.15L21 7.5H6.2" />
+                        </svg>
+                        <span data-btn-label>Thêm vào giỏ</span>
+                    </button>
+                </form>
+                <div>
+                    <a id="qv-details-link" class="link t-small" href="/Books">Xem trang chi tiết sách</a>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Native Confirmation Modal Dialog replacing window.confirm() -->
+    <dialog id="app-confirm-dialog" class="moc-dialog moc-dialog--confirm" closedby="any" aria-labelledby="confirm-dialog-title">
+        <form method="dialog" class="stack-4">
+            <div class="stack-2">
+                <h2 id="confirm-dialog-title" class="qv-title">Xác nhận thao tác</h2>
+                <p id="confirm-dialog-message" class="t-body muted"></p>
+            </div>
+            <div class="row-wrap" style="justify-content:flex-end">
+                <button type="submit" value="cancel" class="btn btn--secondary" autofocus>Quay lại</button>
+                <button type="submit" value="confirm" id="confirm-dialog-ok" class="btn btn--danger">Xác nhận</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script type="module" src="~/assets/system.js"></script>
+    <script type="module" src="~/assets/motion/motion.js"></script>
+    <script type="module" src="~/assets/layout/layout.js"></script>
+    <script src="~/lib/gsap/gsap.min.js" asp-append-version="true"></script>
+    <script src="~/lib/gsap/ScrollTrigger.min.js" asp-append-version="true"></script>
+    <script src="~/lib/lenis/lenis.min.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (integrations.TawkTo.IsEnabled)
+    {
+        <script>
+            var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
+            @if (User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(User.Identity.Name))
+            {
+                <text>
+                Tawk_API.visitor = {
+                    name: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(User.Identity.Name)),
+                    email: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(User.Identity.Name))
+                };
+                </text>
+            }
+            (function () {
+                var s1 = document.createElement("script"),
+                    s0 = document.getElementsByTagName("script")[0];
+                s1.async = true;
+                s1.src = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(integrations.TawkTo.ScriptUrl));
+                s1.charset = "UTF-8";
+                s1.setAttribute("crossorigin", "*");
+                s0.parentNode.insertBefore(s1, s0);
+            })();
+        </script>
+    }
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

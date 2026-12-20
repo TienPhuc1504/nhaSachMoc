@@ -1,0 +1,28 @@
+@model Category
+@{
+    ViewData["Title"] = "Thêm thể loại";
+}
+
+<div class="page-heading">
+    <div>
+        <div class="admin-kicker">Phân loại nội dung</div>
+        <h1>Thêm thể loại mới</h1>
+    </div>
+    <div class="page-heading__actions">
+        <a class="btn btn-outline-secondary" asp-action="Index">← Danh sách thể loại</a>
+    </div>
+</div>
+
+<form asp-action="Create" method="post" class="admin-panel" data-admin-reveal>
+    <div class="admin-panel__body">
+        <partial name="_Form" model="Model" />
+        <div class="d-flex flex-wrap gap-2 pt-3 border-top">
+            <button class="btn btn-primary" type="submit">Lưu thể loại</button>
+            <a class="btn btn-outline-secondary" asp-action="Index">Hủy bỏ</a>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

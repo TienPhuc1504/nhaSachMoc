@@ -1,0 +1,26 @@
+@if (TempData["SuccessMessage"] is string || TempData["ErrorMessage"] is string || TempData["InfoMessage"] is string)
+{
+    <div class="site-alerts" id="site-alerts-host">
+        @if (TempData["SuccessMessage"] is string successMessage)
+        {
+            <div class="site-alert site-alert--success" role="status">
+                <span>@successMessage</span>
+                <button type="button" class="site-alert__close" aria-label="Đóng thông báo" onclick="this.parentElement.remove()">×</button>
+            </div>
+        }
+        @if (TempData["ErrorMessage"] is string errorMessage)
+        {
+            <div class="site-alert site-alert--error" role="alert">
+                <span>@errorMessage</span>
+                <button type="button" class="site-alert__close" aria-label="Đóng thông báo" onclick="this.parentElement.remove()">×</button>
+            </div>
+        }
+        @if (TempData["InfoMessage"] is string infoMessage)
+        {
+            <div class="site-alert site-alert--info" role="status">
+                <span>@infoMessage</span>
+                <button type="button" class="site-alert__close" aria-label="Đóng thông báo" onclick="this.parentElement.remove()">×</button>
+            </div>
+        }
+    </div>
+}

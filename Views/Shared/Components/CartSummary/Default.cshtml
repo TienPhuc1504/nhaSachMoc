@@ -1,0 +1,27 @@
+@model int
+@{
+    var isCompact = ViewData["Compact"] is true;
+}
+@if (isCompact)
+{
+    <a class="nav__mobile-cart" asp-area="" asp-controller="Cart" asp-action="Index" data-cart-target="mobile" aria-label="Giỏ sách">
+        <svg class="nav-icon" data-cart-icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="20" r="1.4" />
+            <circle cx="17.5" cy="20" r="1.4" />
+            <path d="M2.5 4h2.8l2.1 10.6a1.5 1.5 0 0 0 1.47 1.2h9.33a1.5 1.5 0 0 0 1.46-1.15L21 7.5H6.2" />
+        </svg>
+        <span class="nav__cart-count" data-cart-count>@Model</span>
+    </a>
+}
+else
+{
+    <a class="nav__link nav__cart-link" asp-area="" asp-controller="Cart" asp-action="Index" data-cart-target="desktop">
+        <svg class="nav-icon" data-cart-icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="20" r="1.4" />
+            <circle cx="17.5" cy="20" r="1.4" />
+            <path d="M2.5 4h2.8l2.1 10.6a1.5 1.5 0 0 0 1.47 1.2h9.33a1.5 1.5 0 0 0 1.46-1.15L21 7.5H6.2" />
+        </svg>
+        <span>Giỏ sách</span>
+        <span class="nav__cart-count" data-cart-count>@Model</span>
+    </a>
+}

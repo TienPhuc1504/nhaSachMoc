@@ -1,0 +1,79 @@
+@model IReadOnlyList<Order>
+@{
+    ViewData["Title"] = "Đơn hàng của tôi";
+}
+
+<div class="wrap stack-5">
+    <div class="page-header">
+        <div>
+            <p class="t-label muted">Lịch sử mua sách</p>
+            <h1>Đơn hàng của tôi</h1>
+            <p class="page-header__lead">Theo dõi tiến độ xử lý hoặc hủy đơn khi đơn vẫn đang ở trạng thái Chờ xác nhận.</p>
+        </div>
+        <a class="btn btn--primary" asp-controller="Books" asp-action="Index">Tiếp tục mua sách</a>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="surface-card stack-3">
+            <h2>Bạn chưa có đơn hàng nào</h2>
+            <p class="muted">Các đơn sách đặt mua trực tuyến sẽ được lưu lại tại đây.</p>
+            <div>
+                <a class="btn btn--primary" asp-controller="Books" asp-action="Index">Xem cửa hàng sách</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Mã đơn</th>
+                        <th>Ngày đặt</th>
+                        <th>Người nhận</th>
+                        <th>Số lượng</th>
+                        <th>Tổng tiền</th>
+                        <th>Thanh toán</th>
+                        <th>Trạng thái</th>
+                        <th>Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model)
+                    {
+                        var statusSlug = order.Status.ToString().ToLowerInvariant();
+                        var paymentStatusSlug = order.PaymentStatus.ToString().ToLowerInvariant();
+                        <tr>
+                            <td><strong>#@order.Id</strong></td>
+                            <td>@order.OrderDate.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@order.CustomerName</td>
+                            <td>@order.OrderDetails.Sum(detail => detail.Quantity) cuốn</td>
+                            <td><strong>@order.TotalAmount.ToString("N0") đ</strong></td>
+                            <td>
+                                <div class="stack-1">
+                                    <span>@order.PaymentMethod.GetDisplayName()</span>
+                                    <span class="status-badge payment-badge--@paymentStatusSlug">@order.PaymentStatus.GetDisplayName()</span>
+                                </div>
+                            </td>
+                            <td><span class="status-badge status-badge--@statusSlug">@order.Status.GetDisplayName()</span></td>
+                            <td>
+                                <div class="row-wrap">
+                                    <a class="link" asp-action="Details" asp-route-id="@order.Id">Chi tiết</a>
+                                    @if (order.Status == OrderStatus.Pending)
+                                    {
+                                        <form asp-action="Cancel" method="post" style="display:inline" data-confirm="Bạn có chắc chắn muốn hủy đơn hàng #@order.Id?">
+                                            <input type="hidden" name="id" value="@order.Id" />
+                                            <input type="hidden" name="returnTo" value="index" />
+                                            <button type="submit" class="btn btn--danger btn--sm">Hủy đơn</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,0 +1,451 @@
+@using System.Text.Encodings.Web
+@using System.Text.Json
+@model HomeViewModel
+@{
+    ViewData["Title"] = "Trang chủ";
+    ViewData["Description"] = $"Nhà sách Mộc trực tuyến với {Model.TotalBooks} đầu sách chọn lọc thuộc {Model.TotalCategories} thể loại, tồn kho cập nhật trực tiếp và thanh toán COD, VNPAY, PayPal.";
+    var baseUrl = $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var storeJsonLd = JsonSerializer.Serialize(new Dictionary<string, object?>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "BookStore",
+        ["name"] = "Nhà sách Mộc",
+        ["url"] = $"{baseUrl}/",
+        ["image"] = $"{baseUrl}/assets/img/photo-f61756279-1280.jpg",
+        ["priceRange"] = "75.000 đ - 420.000 đ",
+        ["address"] = new Dictionary<string, object?>
+        {
+            ["@type"] = "PostalAddress",
+            ["streetAddress"] = "Lê Văn Lương, Phường Tân Hưng",
+            ["addressLocality"] = "Thành phố Hồ Chí Minh",
+            ["addressCountry"] = "VN"
+        }
+    }, new JsonSerializerOptions { Encoder = JavaScriptEncoder.Default });
+    var featuredList = Model.FeaturedBooks.Take(10).ToList();
+    var spinePalettes = new Dictionary<string, (string Bg, string Ink, string Band, int Height, int Width)>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["nha-gia-kim"] = ("#d7a94f", "#163c35", "#163c35", 296, 58),
+        ["truyen-kieu"] = ("#efe2c4", "#8b3629", "#173c35", 282, 54),
+        ["ve-di-tuoi-tho"] = ("#bdd8d0", "#173c35", "#d99b38", 274, 56),
+        ["de-men"] = ("#c96b4f", "#f7efe2", "#f5e9d3", 288, 56),
+        ["tuoi-tre"] = ("#173c35", "#f7efe2", "#e8b85f", 298, 60),
+        ["luoc-su"] = ("#9fb09d", "#173c35", "#f1e7d4", 304, 64),
+        ["clean-code"] = ("#253c37", "#f3ede2", "#e8b45e", 302, 62),
+        ["so-do"] = ("#a83f35", "#f7ebd4", "#f1dfbd", 278, 54),
+        ["cay-cam-ngot"] = ("#efe4c7", "#173c35", "#d8783e", 286, 56),
+        ["hoang-tu-be"] = ("#7fb5b0", "#173632", "#dfb252", 268, 52),
+        ["factfulness"] = ("#e8dcc6", "#173c35", "#a3472b", 292, 58),
+        ["dai-duong-xanh"] = ("#1c6a73", "#eef5f3", "#77afb2", 294, 60)
+    };
+    var fallbackPalettes = new (string Bg, string Ink, string Band, int Height, int Width)[]
+    {
+        ("#c96b4f", "#f7efe2", "#f5e9d3", 286, 56),
+        ("#173c35", "#f7efe2", "#e8b85f", 296, 58),
+        ("#d7a94f", "#163c35", "#163c35", 282, 56),
+        ("#efe2c4", "#8b3629", "#173c35", 276, 54),
+        ("#9fb09d", "#173c35", "#f1e7d4", 292, 60),
+        ("#a83f35", "#f7ebd4", "#f1dfbd", 284, 56)
+    };
+    (string Bg, string Ink, string Band, int Height, int Width) ResolveSpineStyle(Book book, int idx)
+    {
+        var key = System.IO.Path.GetFileNameWithoutExtension(book.ImagePath ?? string.Empty);
+        if (!string.IsNullOrEmpty(key) && spinePalettes.TryGetValue(key, out var matched))
+        {
+            return matched;
+        }
+        return fallbackPalettes[idx % fallbackPalettes.Length];
+    }
+    var vanHoc = Model.CategorySummaries.FirstOrDefault(c => c.Name.Contains("Văn học", StringComparison.OrdinalIgnoreCase))
+        ?? Model.CategorySummaries.ElementAtOrDefault(0);
+    var kinhTe = Model.CategorySummaries.FirstOrDefault(c => c.Name.Contains("Kinh tế", StringComparison.OrdinalIgnoreCase))
+        ?? Model.CategorySummaries.ElementAtOrDefault(1);
+    var kyNang = Model.CategorySummaries.FirstOrDefault(c => c.Name.Contains("Kỹ năng", StringComparison.OrdinalIgnoreCase))
+        ?? Model.CategorySummaries.ElementAtOrDefault(2);
+}
+
+@section StructuredData {
+    @Html.Raw($"<script type=\"application/ld+json\">{storeJsonLd}</script>")
+}
+
+<section class="hero hero--product" data-enter aria-labelledby="hero-h">
+    <div class="wrap">
+        <div class="hero-text hero__in">
+            <div class="hero__head">
+                <div>
+                    <h1 id="hero-h">Sách giấy chọn lọc giao tận nơi</h1>
+                    <p class="hero__lead">Hiện có @Model.TotalBooks đầu sách thuộc @Model.TotalCategories thể loại, cập nhật tồn kho trực tiếp và thanh toán COD, VNPAY hoặc PayPal.</p>
+                </div>
+                <div class="btn-row">
+                    <a class="btn btn--primary" asp-controller="Books" asp-action="Index">
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H2V5.5z" />
+                            <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5H22V5.5z" />
+                        </svg>
+                        <span>Xem tủ sách</span>
+                    </a>
+                    <a class="btn btn--secondary" asp-controller="Home" asp-action="About">
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="9" cy="8.5" r="3.2" />
+                            <path d="M3.5 19.5c0-2.8 2.4-4.8 5.5-4.8s5.5 2 5.5 4.8" />
+                            <circle cx="17" cy="9.5" r="2.5" />
+                            <path d="M16 14.8c2.2.4 4.2 1.8 4.2 4.7" />
+                        </svg>
+                        <span>Nhóm thực hiện</span>
+                    </a>
+                </div>
+            </div>
+            <div class="hero__stage">
+                <img src="/assets/img/photo-f61756279.jpg"
+                     srcset="/assets/img/photo-f61756279-500.jpg 500w, /assets/img/photo-f61756279-960.jpg 960w, /assets/img/photo-f61756279-1280.jpg 1280w, /assets/img/photo-f61756279.jpg 1920w"
+                     sizes="(max-width: 639px) 188vw, (max-width: 1023px) 128vw, 100vw"
+                     width="1920" height="1280"
+                     alt="Chồng sách đặt cạnh đèn bàn đọc sách trên mặt bàn gỗ dưới ánh sáng tự nhiên"
+                     fetchpriority="high"
+                     decoding="async"
+                     data-phone-fill
+                     data-source="stand-in"
+                     data-subject="stand-in" />
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="curated" data-moment="pinned-chapters" aria-labelledby="curated-h">
+    <div class="wrap mo-pc__grid">
+        <div class="showcase-card showcase-card--curated">
+            <div class="showcase-card__copy mo-pc__text">
+                    <h2 id="curated-h" data-reveal>Tủ sách chọn lọc theo chủ đề</h2>
+                    <ol class="mo-pc__steps">
+                        <li class="mo-pc__step">
+                            <h3>Chủ đề tuyển chọn 1: Sách văn học</h3>
+                            <p>
+                                Những tác phẩm kinh điển và đương đại được chọn lọc kỹ về bản dịch và chất lượng giấy in.
+                                @if (vanHoc is not null)
+                                {
+                                    <a class="mo-pc__step-meta" asp-controller="Books" asp-action="Index" asp-route-categoryId="@vanHoc.Id">
+                                        Xem @vanHoc.BookCount đầu sách @vanHoc.Name →
+                                    </a>
+                                }
+                            </p>
+                            <figure class="mo-pc__visual">
+                                <img src="/assets/img/photo-c877.jpg"
+                                     srcset="/assets/img/photo-c877-500.jpg 500w, /assets/img/photo-c877-960.jpg 960w, /assets/img/photo-c877.jpg 1280w"
+                                     sizes="(max-width: 639px) 188vw, (max-width: 1023px) 100vw, 1280px"
+                                     width="1280" height="853"
+                                     alt="Những chồng sách giấy xếp gọn với phần mép trang sáng rõ"
+                                     loading="lazy"
+                                     decoding="async"
+                                     data-source="library-057"
+                                     data-subject="desk" />
+                            </figure>
+                        </li>
+                        <li class="mo-pc__step">
+                            <h3>Chủ đề tuyển chọn 2: Sách kinh tế</h3>
+                            <p>
+                                Các tựa sách phân tích tài chính, chiến lược và ra quyết định thực tiễn dành cho người đi làm.
+                                @if (kinhTe is not null)
+                                {
+                                    <a class="mo-pc__step-meta" asp-controller="Books" asp-action="Index" asp-route-categoryId="@kinhTe.Id">
+                                        Xem @kinhTe.BookCount đầu sách @kinhTe.Name →
+                                    </a>
+                                }
+                            </p>
+                            <figure class="mo-pc__visual">
+                                <img src="/assets/img/photo-f116757638-960.jpg"
+                                     srcset="/assets/img/photo-f116757638-500.jpg 500w, /assets/img/photo-f116757638-960.jpg 960w"
+                                     sizes="(max-width: 1023px) 100vw, 50vw"
+                                     width="960" height="1433"
+                                     alt="Chồng sách bìa cứng cổ điển xếp ngay ngắn trên mặt bàn gỗ sẫm"
+                                     loading="lazy"
+                                     decoding="async"
+                                     data-source="stand-in"
+                                     data-subject="stand-in" />
+                            </figure>
+                        </li>
+                        <li class="mo-pc__step">
+                            <h3>Chủ đề tuyển chọn 3: Sách kỹ năng</h3>
+                            <p>
+                                Gợi ý rèn luyện thói quen đọc bền bỉ, ghi chép và phát triển bản thân cùng kho sách thiếu nhi.
+                                @if (kyNang is not null)
+                                {
+                                    <a class="mo-pc__step-meta" asp-controller="Books" asp-action="Index" asp-route-categoryId="@kyNang.Id">
+                                        Xem @kyNang.BookCount đầu sách @kyNang.Name →
+                                    </a>
+                                }
+                            </p>
+                            <figure class="mo-pc__visual">
+                                <img src="/assets/img/photo-f196010770.jpg"
+                                     srcset="/assets/img/photo-f196010770-500.jpg 500w, /assets/img/photo-f196010770-960.jpg 960w, /assets/img/photo-f196010770.jpg 1280w"
+                                     sizes="(max-width: 639px) 188vw, (max-width: 1023px) 100vw, 1280px"
+                                     width="1280" height="853"
+                                     alt="Quyển sách mở trang giấy dày bên cạnh dây đánh dấu trang trên bàn đọc sáng"
+                                     loading="lazy"
+                                     decoding="async"
+                                     data-source="stand-in"
+                                     data-subject="stand-in" />
+                            </figure>
+                        </li>
+                    </ol>
+                </div>
+            <div class="showcase-card__media">
+                <div class="mo-pc__visuals frame" data-tilt3d="curated"></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section section--shelf3d" id="featured" style="--hm: 2" aria-labelledby="featured-h">
+    <div class="wrap">
+        <div class="section-head section-head--split">
+            <div>
+                <h2 id="featured-h" data-reveal>Tủ sách nổi bật</h2>
+                <p data-reveal style="--reveal-i:1">Rê chuột lên gáy sách để nhấc sách xem nhanh tóm tắt, nhấn Xem chi tiết để lật bìa trước.</p>
+            </div>
+            <a class="link" asp-controller="Books" asp-action="Index" data-reveal="fade" style="--reveal-i:2">Xem tất cả sách</a>
+        </div>
+        @if (featuredList.Count == 0)
+        {
+            <p class="muted">Hiện chưa có sách nổi bật nào được đánh dấu.</p>
+        }
+        else
+        {
+            <div class="shelf3d-stage" data-shelf3d>
+                <div class="shelf3d-preview" id="shelf3d-preview" role="region" aria-live="polite" aria-label="Thông tin tóm tắt sách" hidden>
+                    <div class="shelf3d-preview__inner">
+                        <div class="shelf3d-preview__cover">
+                            <img id="shelf3d-prev-img" src="" alt="" />
+                        </div>
+                        <div class="shelf3d-preview__body">
+                            <div class="shelf3d-preview__meta">
+                                <span id="shelf3d-prev-cat" class="shelf3d-preview__pill">Thể loại</span>
+                                <span id="shelf3d-prev-stock" class="shelf3d-preview__stock">Còn hàng</span>
+                            </div>
+                            <h3 id="shelf3d-prev-title" class="shelf3d-preview__title"></h3>
+                            <p id="shelf3d-prev-author" class="shelf3d-preview__author"></p>
+                            <p id="shelf3d-prev-desc" class="shelf3d-preview__desc"></p>
+                            <div class="shelf3d-preview__foot">
+                                <strong id="shelf3d-prev-price" class="shelf3d-preview__price"></strong>
+                                <div class="shelf3d-preview__actions">
+                                    <form asp-controller="Cart" asp-action="Add" method="post" data-ajax-cart="add" id="shelf3d-prev-add-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="bookId" id="shelf3d-prev-book-id" value="" />
+                                        <input type="hidden" name="quantity" value="1" />
+                                        <input type="hidden" name="returnUrl" value="/" />
+                                        <button type="submit" id="shelf3d-prev-add-btn" class="btn btn--secondary btn--sm">
+                                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <circle cx="9" cy="20" r="1.4" />
+                                                <circle cx="17.5" cy="20" r="1.4" />
+                                                <path d="M2.5 4h2.8l2.1 10.6a1.5 1.5 0 0 0 1.47 1.2h9.33a1.5 1.5 0 0 0 1.46-1.15L21 7.5H6.2" />
+                                            </svg>
+                                            <span data-btn-label>Thêm giỏ</span>
+                                        </button>
+                                    </form>
+                                    <a id="shelf3d-prev-detail" href="/Books" class="btn btn--primary btn--sm" data-shelf3d-open-detail>
+                                        <span>Xem chi tiết</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="shelf3d-scene" data-reveal="scale" style="--reveal-i:2">
+                    <div class="shelf3d-unit">
+                        <div class="shelf3d-cavity" aria-hidden="true">
+                            <div class="shelf3d-cavity__back"></div>
+                            <div class="shelf3d-cavity__side shelf3d-cavity__side--left"></div>
+                            <div class="shelf3d-cavity__side shelf3d-cavity__side--right"></div>
+                            <div class="shelf3d-cavity__deck"></div>
+                        </div>
+                        <div class="shelf3d-wall shelf3d-wall--left" aria-hidden="true"></div>
+                        <div class="shelf3d-books" role="list" aria-label="Danh sách @featuredList.Count cuốn sách nổi bật trên kệ">
+                            @for (var i = 0; i < featuredList.Count; i++)
+                            {
+                                var book = featuredList[i];
+                                var spine = ResolveSpineStyle(book, i);
+                                var detailsUrl = !string.IsNullOrWhiteSpace(book.Slug)
+                                    ? Url.RouteUrl("BookDetailsBySlug", new { slug = book.Slug }) ?? $"/sach/{book.Slug}"
+                                    : Url.Action("Details", "Books", new { id = book.Id }) ?? $"/Books/Details/{book.Id}";
+                                var shortDesc = string.IsNullOrWhiteSpace(book.Description)
+                                    ? $"Ấn phẩm thể loại {book.Category.Name} của tác giả {book.Author} tại Nhà sách Mộc."
+                                    : book.Description.Trim();
+                                var side = i < (featuredList.Count / 2) ? "left" : "right";
+                                var bookDepth = (int)Math.Round(spine.Height * 5.0 / 7.0);
+                                var centerIndex = (featuredList.Count - 1) / 2.0;
+                                var distFromCenter = i - centerIndex;
+                                var restZIndex = Math.Max(1, 10 - (int)Math.Ceiling(Math.Abs(distFromCenter)));
+                                var poX = (int)Math.Round(-distFromCenter * 58);
+                                // Natural asymmetric bookshelf clusters: books lean onto both oak walls and onto neighboring books
+                                var (leanDeg, originX, mlPx, mrPx) = i switch
+                                {
+                                    0 => (-5.8, "0%", 0, 0),      // 01 leans gently onto left oak wall
+                                    1 => (-8.5, "0%", 14, 0),     // 02 leans directly onto 01
+                                    2 => (0.0, "50%", 14, 0),     // 03 starts upright center stack
+                                    6 => (-7.0, "0%", 34, 0),     // 07 leans directly onto upright 06
+                                    7 => (-10.0, "0%", 13, 0),    // 08 leans directly onto 07 (cascade)
+                                    8 => (8.0, "100%", 14, 15),   // 09 leans right directly onto 10
+                                    9 => (4.5, "100%", 0, 0),     // 10 leans gently onto right oak wall
+                                    _ => (0.0, "50%", 0, 0)
+                                };
+                                var leanStr = leanDeg.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+                                <div class="shelf-book-slot"
+                                     role="listitem"
+                                     style="--w:@(spine.Width)px;--h:@(spine.Height)px;--d:@(bookDepth)px;--z-rest:@restZIndex;--po-x:calc(50% + @(poX)px);--lean:@(leanStr)deg;--lean-ox:@originX;--ml:@(mlPx)px;--mr:@(mrPx)px;--spine-bg:@spine.Bg;--spine-ink:@spine.Ink;--spine-band:@spine.Band;"
+                                     data-shelf-book
+                                     data-index="@i"
+                                     data-side="@side"
+                                     data-lean="@leanStr"
+                                     data-book-id="@book.Id"
+                                     data-title="@book.Title"
+                                     data-author="@book.Author"
+                                     data-category="@book.Category.Name"
+                                     data-price="@book.Price.ToString("N0") đ"
+                                     data-stock="@book.StockQuantity"
+                                     data-desc="@shortDesc"
+                                     data-cover="@(book.ImagePath ?? "")"
+                                     data-url="@detailsUrl"
+                                     tabindex="0"
+                                     aria-label="@book.Title — @book.Author (@book.Price.ToString("N0") đ)">
+                                    <span class="shelf-book__shadow" aria-hidden="true"></span>
+                                    <div class="shelf-book" data-shelf-cuboid>
+                                        <div class="shelf-book__face shelf-book__spine">
+                                            <span class="shelf-book__band shelf-book__band--top" aria-hidden="true"></span>
+                                            <span class="shelf-book__spine-num" aria-hidden="true">@((i + 1).ToString("00"))</span>
+                                            <span class="shelf-book__spine-title">@book.Title</span>
+                                            <span class="shelf-book__spine-author">@book.Author</span>
+                                            <span class="shelf-book__band shelf-book__band--bottom" aria-hidden="true"></span>
+                                        </div>
+                                        <div class="shelf-book__face shelf-book__front">
+                                            @if (!string.IsNullOrWhiteSpace(book.ImagePath))
+                                            {
+                                                <img src="@book.ImagePath" alt="Bìa sách @book.Title" loading="lazy" decoding="async" />
+                                            }
+                                            else
+                                            {
+                                                <span class="shelf-book__front-fallback">@book.Title</span>
+                                            }
+                                        </div>
+                                        <div class="shelf-book__face shelf-book__back" aria-hidden="true"></div>
+                                        <div class="shelf-book__face shelf-book__top" aria-hidden="true"></div>
+                                        <div class="shelf-book__face shelf-book__pages" aria-hidden="true"></div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="shelf3d-wall shelf3d-wall--right" aria-hidden="true"></div>
+                        <div class="shelf3d-base" aria-hidden="true">
+                            <div class="shelf3d-base__front"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+<section class="section promise-section" id="promise" data-moment="word-highlight" data-wh-opts='{"from": 0.9, "to": 0.52}' aria-labelledby="promise-h">
+    <div class="wrap promise-wrap">
+        <h2 id="promise-h" class="t-label promise-kicker" data-reveal="fade" style="--reveal-i:0">Đặt mua sách trực tuyến minh bạch</h2>
+        <p class="mo-wh__text">
+            Mỗi cuốn sách tại Nhà sách Mộc đều hiển thị <strong>đúng số lượng tồn kho</strong>, <strong>giá bán niêm yết</strong> và cho phép <strong>hủy đơn khi chờ xác nhận</strong>.
+        </p>
+        <div class="promise-pillars" data-promise-pillars data-reveal style="--reveal-i:0">
+            <div class="promise-pillar" data-reveal style="--reveal-i:1">
+                <span class="promise-pillar__index" aria-hidden="true">01</span>
+                <h3 class="promise-pillar__title">Kho hàng đồng bộ tức thì</h3>
+                <p class="t-small promise-pillar__desc">Số lượng còn lại được trừ trực tiếp khi đặt và tự động hoàn lại nếu hủy đơn.</p>
+            </div>
+            <div class="promise-pillar" data-reveal style="--reveal-i:2">
+                <span class="promise-pillar__index" aria-hidden="true">02</span>
+                <h3 class="promise-pillar__title">Thanh toán linh hoạt &amp; minh bạch</h3>
+                <p class="t-small promise-pillar__desc">Hiển thị giá bán rõ ràng trên từng cuốn sách, hỗ trợ COD, VNPAY và PayPal.</p>
+            </div>
+            <div class="promise-pillar" data-reveal style="--reveal-i:3">
+                <span class="promise-pillar__index" aria-hidden="true">03</span>
+                <h3 class="promise-pillar__title">Chủ động hủy đơn dễ dàng</h3>
+                <p class="t-small promise-pillar__desc">Khách hàng có thể tự hủy đơn trực tiếp trong tài khoản khi trạng thái đang Chờ xác nhận.</p>
+            </div>
+        </div>
+        <div class="promise-foot" data-reveal style="--reveal-i:4">
+            <span class="t-small promise-foot__note">@Model.TotalBooks tựa sách thuộc @Model.TotalCategories thể loại đang sẵn sàng giao toàn quốc</span>
+            <a class="btn btn--primary" asp-controller="Books" asp-action="Index">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H2V5.5z" />
+                    <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5H22V5.5z" />
+                </svg>
+                <span>Khám phá tủ sách</span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<section class="section section--latest" id="latest" aria-labelledby="latest-h">
+    <div class="wrap">
+        <div class="showcase-card showcase-card--latest">
+            <div class="showcase-card__media">
+                <figure class="curated-frame" data-tilt3d="latest">
+                        <img src="/assets/img/photo-f83495156-960.jpg"
+                             srcset="/assets/img/photo-f83495156-500.jpg 500w, /assets/img/photo-f83495156-960.jpg 960w"
+                             sizes="(max-width: 639px) 188vw, (max-width: 1023px) 100vw, 50vw"
+                             width="960" height="640"
+                             alt="Kệ sách gỗ trưng bày các đầu sách in bìa cứng xếp thẳng hàng"
+                             loading="lazy"
+                             decoding="async"
+                             data-source="stand-in"
+                             data-subject="stand-in" />
+                    </figure>
+                </div>
+                <div class="showcase-card__copy">
+                    <div class="showcase-card__head">
+                        <span class="t-label muted" data-reveal="fade">Vừa cập nhật trong tuần</span>
+                        <h2 id="latest-h" data-reveal>Sách mới tại Nhà sách Mộc</h2>
+                        <p class="t-body muted" data-reveal style="--reveal-i:1">Các ấn phẩm mới nhập kho sẵn sàng giao tận nơi.</p>
+                    </div>
+                    @if (Model.LatestBooks.Count == 0)
+                    {
+                        <p class="muted">Chưa có sách mới cập nhật.</p>
+                    }
+                    else
+                    {
+                        <div class="latest-list">
+                            @{ var latestIndex = 0; }
+                            @foreach (var book in Model.LatestBooks)
+                            {
+                                <article class="latest-row" data-reveal style="--reveal-i:@(latestIndex++)">
+                                    <div class="stack-2">
+                                        <a class="latest-row__title" asp-route="BookDetailsBySlug" asp-route-slug="@book.Slug">@book.Title</a>
+                                        <span class="latest-row__sub">@book.Author · @book.Category.Name</span>
+                                    </div>
+                                    <div class="latest-row__right">
+                                        <span class="book-tile__price">@book.Price.ToString("N0") đ</span>
+                                        <button type="button" class="link nav__link-btn t-small" data-quickview="@book.Id">Xem nhanh</button>
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+
+@section ClosingCta {
+    <div class="closing__cta close--type" data-reveal>
+        <div class="section-head">
+            <h2 id="close-h">Tìm cuốn sách bạn cần đọc</h2>
+            <p>Tra cứu theo tên sách, tác giả, thể loại hoặc mức giá và đặt giao tận nơi.</p>
+        </div>
+        <a class="btn btn--primary btn--wide" asp-controller="Books" asp-action="Index">
+            Xem tủ sách
+            <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
+                <path class="m-arrow__stem" d="M1 6h8" />
+                <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
+            </svg>
+        </a>
+    </div>
+}
+
+@section Scripts {
+    <script src="~/js/bookshelf-3d.js" asp-append-version="true"></script>
+}

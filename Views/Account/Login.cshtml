@@ -1,0 +1,46 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<div class="wrap">
+    <div class="auth-shell surface-card stack-4">
+        <div class="stack-2">
+            <p class="t-label muted">Tài khoản Nhà sách Mộc</p>
+            <h1>Đăng nhập</h1>
+            <p class="t-small muted">Đăng nhập để đặt mua sách, theo dõi đơn hàng và quản lý thông tin giao hàng.</p>
+        </div>
+
+        <form asp-action="Login" method="post" class="stack-3">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+            <div class="field-group" style="margin-bottom:0">
+                <label class="field-label" asp-for="Email"></label>
+                <input class="input" asp-for="Email" type="email" inputmode="email" autocomplete="email" required />
+                <span class="field-error" asp-validation-for="Email"></span>
+            </div>
+
+            <div class="field-group" style="margin-bottom:0">
+                <label class="field-label" asp-for="Password"></label>
+                <div class="password-wrap">
+                    <input class="input" id="login-password" asp-for="Password" autocomplete="current-password" required />
+                    <button type="button" class="password-toggle-btn" data-password-toggle="login-password" aria-pressed="false">Hiện</button>
+                </div>
+                <span class="field-error" asp-validation-for="Password"></span>
+            </div>
+
+            <label class="row-wrap t-small" style="cursor:pointer">
+                <input asp-for="RememberMe" style="accent-color:var(--accent)" />
+                <span>Ghi nhớ đăng nhập</span>
+            </label>
+
+            <button type="submit" class="btn btn--primary" style="width:100%">Đăng nhập</button>
+        </form>
+
+        <p class="t-small muted">
+            Chưa có tài khoản?
+            <a class="link" asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl">Đăng ký tài khoản mới</a>
+        </p>
+    </div>
+</div>

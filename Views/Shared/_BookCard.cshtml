@@ -1,0 +1,73 @@
+@model Book
+@{
+    var returnUrl = (Context.Request.Path + Context.Request.QueryString).ToString();
+    var enableCoverTransition = ViewData["EnableCoverTransition"] as bool? ?? true;
+}
+<article class="book-tile" data-reveal>
+    <a class="book-tile__media" asp-route="BookDetailsBySlug" asp-route-slug="@Model.Slug">
+        @if (Model.StockQuantity == 0)
+        {
+            <span class="book-tile__badge book-tile__badge--soldout">Hết hàng</span>
+        }
+        else if (Model.StockQuantity <= 5)
+        {
+            <span class="book-tile__badge book-tile__badge--low">Còn @Model.StockQuantity</span>
+        }
+        else if (Model.IsFeatured)
+        {
+            <span class="book-tile__badge book-tile__badge--featured">Nổi bật</span>
+        }
+        @if (Model.ImagePath is not null)
+        {
+            <img src="@Model.ImagePath" width="600" height="840"
+                 style="@(enableCoverTransition ? $"view-transition-name: book-cover-{Model.Id}" : null)"
+                 alt="Bìa sách @Model.Title" loading="lazy" decoding="async" />
+        }
+        else
+        {
+            <div class="book-tile__placeholder">Chưa có ảnh bìa</div>
+        }
+    </a>
+    <div class="book-tile__body">
+        <div class="book-tile__meta">
+            <span>@Model.Category.Name</span>
+            <span>@(Model.StockQuantity > 0 ? $"Sẵn {Model.StockQuantity} cuốn" : "Tạm hết")</span>
+        </div>
+        <h3 class="book-tile__title">
+            <a asp-route="BookDetailsBySlug" asp-route-slug="@Model.Slug">@Model.Title</a>
+        </h3>
+        <p class="book-tile__author">@Model.Author</p>
+        <div class="book-tile__foot">
+            <span class="book-tile__price">@Model.Price.ToString("N0") đ</span>
+            <div class="book-tile__actions">
+                <button type="button" class="btn btn--secondary btn--sm" data-quickview="@Model.Id">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" />
+                        <circle cx="12" cy="12" r="2.8" />
+                    </svg>
+                    <span>Xem nhanh</span>
+                </button>
+                <form asp-controller="Cart" asp-action="Add" method="post" data-ajax-cart="add">
+                    <input type="hidden" name="bookId" value="@Model.Id" />
+                    <input type="hidden" name="quantity" value="1" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <button class="btn btn--primary btn--sm" type="submit" disabled="@(Model.StockQuantity < 1 ? "disabled" : null)">
+                        @if (Model.StockQuantity > 0)
+                        {
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="9" cy="20" r="1.4" />
+                                <circle cx="17.5" cy="20" r="1.4" />
+                                <path d="M2.5 4h2.8l2.1 10.6a1.5 1.5 0 0 0 1.47 1.2h9.33a1.5 1.5 0 0 0 1.46-1.15L21 7.5H6.2" />
+                            </svg>
+                            <span data-btn-label>Thêm</span>
+                        }
+                        else
+                        {
+                            <span data-btn-label>Hết</span>
+                        }
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</article>

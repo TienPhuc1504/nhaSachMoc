@@ -1,0 +1,87 @@
+@using System.Globalization
+@model Order
+@{
+    ViewData["Title"] = $"Thanh toán thành công — Đơn hàng #{Model.Id}";
+    var statusSlug = Model.Status.ToString().ToLowerInvariant();
+    var paymentStatusSlug = Model.PaymentStatus.ToString().ToLowerInvariant();
+}
+
+<div class="wrap stack-5">
+    <div class="page-header">
+        <div>
+            <p class="t-label muted">Xác nhận giao dịch trực tuyến</p>
+            <h1>Thanh toán thành công</h1>
+            <p class="page-header__lead">
+                Cảm ơn @Model.CustomerName. Đơn hàng #@Model.Id đã được ghi nhận và xác nhận thanh toán qua @Model.PaymentMethod.GetDisplayName().
+            </p>
+        </div>
+        <div class="row-wrap">
+            <span class="status-badge payment-badge--@paymentStatusSlug">@Model.PaymentStatus.GetDisplayName()</span>
+            <span class="status-badge status-badge--@statusSlug">@Model.Status.GetDisplayName()</span>
+        </div>
+    </div>
+
+    <div class="split-panel">
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tên sách</th>
+                        <th>Đơn giá</th>
+                        <th>Số lượng</th>
+                        <th>Thành tiền</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var detail in Model.OrderDetails)
+                    {
+                        <tr>
+                            <td>
+                                <a class="latest-row__title" asp-route="BookDetailsBySlug" asp-route-slug="@detail.Book.Slug">@detail.Book.Title</a>
+                                <span class="t-small muted">@detail.Book.Author</span>
+                            </td>
+                            <td>@detail.UnitPrice.ToString("N0") đ</td>
+                            <td>@detail.Quantity</td>
+                            <td><strong>@((detail.Quantity * detail.UnitPrice).ToString("N0")) đ</strong></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <aside class="surface-card stack-4">
+            <h2>Biên lai thanh toán</h2>
+            <div class="summary-list" style="margin-bottom:0">
+                <div class="summary-row"><span class="muted">Mã đơn hàng</span><strong>#@Model.Id</strong></div>
+                <div class="summary-row"><span class="muted">Phương thức</span><strong>@Model.PaymentMethod.GetDisplayName()</strong></div>
+                <div class="summary-row"><span class="muted">Trạng thái thanh toán</span><strong>@Model.PaymentStatus.GetDisplayName()</strong></div>
+                @if (!string.IsNullOrWhiteSpace(Model.PaymentTransactionId))
+                {
+                    <div class="summary-row"><span class="muted">Mã giao dịch</span><span class="mono">@Model.PaymentTransactionId</span></div>
+                }
+                @if (Model.PaidAt.HasValue)
+                {
+                    <div class="summary-row"><span class="muted">Thời điểm thanh toán</span><span>@Model.PaidAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span></div>
+                }
+                <div class="summary-row"><span class="muted">Người nhận</span><strong>@Model.CustomerName</strong></div>
+                <div class="summary-row"><span class="muted">Địa chỉ giao hàng</span><span style="text-align:right">@Model.Address</span></div>
+                @if (Model.PaidUsdAmount.HasValue)
+                {
+                    <div class="summary-row">
+                        <span class="muted">Số tiền đã thanh toán (USD)</span>
+                        <strong>$@Model.PaidUsdAmount.Value.ToString("0.00", CultureInfo.InvariantCulture) USD</strong>
+                    </div>
+                }
+                <div class="summary-row summary-total">
+                    <span>Tổng giá trị đơn</span>
+                    <strong>@Model.TotalAmount.ToString("N0") đ</strong>
+                </div>
+            </div>
+
+            <div class="row-wrap">
+                <a class="btn btn--primary" asp-action="Details" asp-route-id="@Model.Id">Xem chi tiết đơn hàng</a>
+                <a class="btn btn--secondary" asp-controller="Books" asp-action="Index">Tiếp tục mua sách</a>
+            </div>
+        </aside>
+    </div>
+</div>

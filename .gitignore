@@ -1,0 +1,58 @@
+# Visual Studio / Rider
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# .NET build output
+[Bb]in/
+[Oo]bj/
+artifacts/
+TestResults/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+appsettings.Production.json
+secrets.json
+
+# Local databases and logs
+*.db
+*.db-shm
+*.db-wal
+*.mdf
+*.ldf
+*.log
+
+# Report/document working files
+.report-work/
+/*.docx
+/*.pdf
+.codex-doc-review/
+extracted_images/
+word/
+generate_report.py
+generate_usecase_svg.py
+make_diagram.py
+make_usecase_diagram.py
+map_images.py
+generated_*diagram*.png
+live_homepage_screenshot.png
+test_diagram.html
+usecase_*.html
+image_map.txt
+*_extracted.txt
+~$*.docx
+*.tmp
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local agent/skill cache
+.taste-skill/

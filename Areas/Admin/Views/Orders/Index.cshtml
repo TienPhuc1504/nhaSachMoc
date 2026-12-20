@@ -1,0 +1,136 @@
+@model MVC_nhaSach.Areas.Admin.ViewModels.OrderListViewModel
+@{
+    ViewData["Title"] = "Quản lý đơn hàng";
+    var allStatuses = new[]
+    {
+        OrderStatus.Pending,
+        OrderStatus.Confirmed,
+        OrderStatus.Shipping,
+        OrderStatus.Completed,
+        OrderStatus.Cancelled
+    };
+
+    string OrderStatusBadge(OrderStatus status) => status switch
+    {
+        OrderStatus.Pending => "moc-badge--pending",
+        OrderStatus.Confirmed => "moc-badge--confirmed",
+        OrderStatus.Shipping => "moc-badge--shipping",
+        OrderStatus.Completed => "moc-badge--completed",
+        OrderStatus.Cancelled => "moc-badge--cancelled",
+        _ => "moc-badge--neutral"
+    };
+
+    string PaymentStatusBadge(PaymentStatus status) => status switch
+    {
+        PaymentStatus.Paid => "moc-badge--paid",
+        PaymentStatus.Failed => "moc-badge--failed",
+        PaymentStatus.Refunded => "moc-badge--refunded",
+        _ => "moc-badge--unpaid"
+    };
+}
+
+<div class="page-heading">
+    <div>
+        <div class="admin-kicker">Xử lý bán hàng</div>
+        <h1 id="orders-heading">Đơn hàng</h1>
+        <p class="page-heading__lead">Theo dõi tiến trình giao nhận và đối soát thanh toán COD, VNPAY và PayPal.</p>
+    </div>
+    <div class="page-heading__actions">
+        <span class="moc-badge moc-badge--neutral t-num">Đang hiển thị @Model.Orders.Count / @Model.TotalAllOrders đơn</span>
+    </div>
+</div>
+
+<nav class="status-tabs" aria-label="Lọc nhanh theo trạng thái đơn hàng">
+    <a class="status-tab @(Model.Status is null ? "is-active" : null)"
+       asp-action="Index" asp-route-Customer="@Model.Customer">
+        <span>Tất cả</span>
+        <span class="status-tab__count">@Model.TotalAllOrders</span>
+    </a>
+    @foreach (var status in allStatuses)
+    {
+        var count = Model.StatusCounts.TryGetValue(status, out var value) ? value : 0;
+        <a class="status-tab @(Model.Status == status ? "is-active" : null)"
+           asp-action="Index" asp-route-Status="@status" asp-route-Customer="@Model.Customer">
+            <span>@status.GetDisplayName()</span>
+            <span class="status-tab__count">@count</span>
+        </a>
+    }
+</nav>
+
+<search class="admin-filter-card" aria-label="Tìm kiếm đơn hàng">
+    <form method="get" asp-action="Index" class="row g-3 align-items-end">
+        <div class="col-md-5">
+            <label asp-for="Customer" class="form-label">Khách hàng hoặc số điện thoại</label>
+            <input asp-for="Customer" class="form-control" placeholder="Nhập tên người nhận hoặc SĐT..." />
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Status" class="form-label">Trạng thái đơn</label>
+            <select asp-for="Status" asp-items="Html.GetEnumSelectList<OrderStatus>()" class="form-select">
+                <option value="">Tất cả trạng thái</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button class="btn btn-primary flex-grow-1" type="submit">Lọc đơn</button>
+            <a class="btn btn-outline-secondary" asp-action="Index">Đặt lại</a>
+        </div>
+    </form>
+</search>
+
+@if (Model.Orders.Count == 0)
+{
+    <div class="admin-panel">
+        <div class="empty-state">Không có đơn hàng nào phù hợp với điều kiện lọc hiện tại.</div>
+    </div>
+}
+else
+{
+    <div class="admin-table-wrap" tabindex="0" role="region" aria-labelledby="orders-heading" data-admin-reveal>
+        <table class="admin-table admin-table--stack">
+            <thead>
+                <tr>
+                    <th>Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>Thời gian đặt</th>
+                    <th>SL sách</th>
+                    <th>Thanh toán</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Tổng tiền</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var order in Model.Orders)
+                {
+                    <tr>
+                        <td data-label="Mã đơn" class="fw-semibold t-num">
+                            <a asp-action="Details" asp-route-id="@order.Id">#@order.Id</a>
+                        </td>
+                        <td data-label="Khách hàng">
+                            <div class="fw-medium">@order.CustomerName</div>
+                            <div class="book-cell__sub t-num">@order.Phone</div>
+                        </td>
+                        <td data-label="Thời gian" class="t-num">
+                            @order.OrderDate.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                        </td>
+                        <td data-label="SL sách" class="t-num">
+                            @order.OrderDetails.Sum(item => item.Quantity) cuốn
+                        </td>
+                        <td data-label="Thanh toán">
+                            <div class="small">@order.PaymentMethod.GetDisplayName()</div>
+                            <span class="moc-badge @PaymentStatusBadge(order.PaymentStatus)">@order.PaymentStatus.GetDisplayName()</span>
+                        </td>
+                        <td data-label="Trạng thái">
+                            <span class="moc-badge @OrderStatusBadge(order.Status)">@order.Status.GetDisplayName()</span>
+                        </td>
+                        <td data-label="Tổng tiền" class="text-end fw-semibold t-num">
+                            @order.TotalAmount.ToString("N0") đ
+                        </td>
+                        <td data-label="" class="text-end">
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@order.Id">Chi tiết</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

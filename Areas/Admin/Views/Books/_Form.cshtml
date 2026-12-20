@@ -1,0 +1,40 @@
+@model MVC_nhaSach.Areas.Admin.ViewModels.BookFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+<div class="row">
+    <div class="col-md-8 mb-3"><label asp-for="Title" class="form-label"></label><input asp-for="Title" class="form-control" /><span asp-validation-for="Title" class="text-danger"></span></div>
+    <div class="col-md-4 mb-3"><label asp-for="Author" class="form-label"></label><input asp-for="Author" class="form-control" /><span asp-validation-for="Author" class="text-danger"></span></div>
+    <div class="col-12 mb-3">
+        <label asp-for="Slug" class="form-label"></label>
+        <input asp-for="Slug" class="form-control" placeholder="Để trống để tự động tạo từ tên sách (VD: nha-gia-kim)" />
+        <div class="form-text">Đường dẫn thân thiện SEO sẽ có dạng <code>/sach/ten-sach</code>.</div>
+        <span asp-validation-for="Slug" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3"><label asp-for="Price" class="form-label"></label><input asp-for="Price" class="form-control" /><span asp-validation-for="Price" class="text-danger"></span></div>
+    <div class="col-md-4 mb-3"><label asp-for="StockQuantity" class="form-label"></label><input asp-for="StockQuantity" class="form-control" /><span asp-validation-for="StockQuantity" class="text-danger"></span></div>
+    <div class="col-md-4 mb-3"><label asp-for="CategoryId" class="form-label"></label><select asp-for="CategoryId" asp-items="Model.Categories" class="form-select"><option value="0">-- Chọn thể loại --</option></select><span asp-validation-for="CategoryId" class="text-danger"></span></div>
+</div>
+<div class="mb-3"><label asp-for="Description" class="form-label"></label><textarea asp-for="Description" class="form-control" rows="5"></textarea><span asp-validation-for="Description" class="text-danger"></span></div>
+<div class="mb-3">
+    <label asp-for="ImageFile" class="form-label"></label>
+    <input asp-for="ImageFile" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+    <div class="form-text">Chấp nhận JPG, JPEG, PNG, WEBP; tối đa 2 MB.</div>
+    <span asp-validation-for="ImageFile" class="text-danger"></span>
+    @if (Model.CurrentImagePath is not null)
+    {
+        <div class="mt-2 d-flex flex-wrap align-items-center gap-3">
+            <img src="@Model.CurrentImagePath" alt="Ảnh bìa hiện tại" width="100" class="rounded border" />
+            <div>
+                <div class="form-text mt-0">Không chọn ảnh mới để giữ nguyên ảnh hiện tại.</div>
+                @if (Model.Id > 0)
+                {
+                    <div class="form-check mt-2">
+                        <input asp-for="RemoveCoverImage" class="form-check-input" />
+                        <label asp-for="RemoveCoverImage" class="form-check-label"></label>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+<div class="form-check mb-3"><input asp-for="IsFeatured" class="form-check-input" /><label asp-for="IsFeatured" class="form-check-label"></label></div>

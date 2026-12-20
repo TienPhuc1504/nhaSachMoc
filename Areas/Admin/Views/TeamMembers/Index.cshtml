@@ -1,0 +1,61 @@
+@model IReadOnlyList<TeamMember>
+@{
+    ViewData["Title"] = "Quản lý nhóm LXM";
+}
+
+<div class="page-heading">
+    <div>
+        <div class="admin-kicker">Nội dung trang giới thiệu</div>
+        <h1>Nhóm phát triển LXM</h1>
+        <p class="page-heading__lead">Quản lý hình ảnh hiển thị của @Model.Count thành viên trên trang Giới thiệu công khai.</p>
+    </div>
+    <div class="page-heading__actions">
+        <a class="btn btn-outline-primary" asp-area="" asp-controller="Home" asp-action="About" target="_blank" rel="noopener noreferrer">Xem trang giới thiệu ↗</a>
+    </div>
+</div>
+
+<div class="admin-notice">
+    <span>Ảnh sẽ phủ làm nền dịu cho thẻ thành viên. Nên dùng ảnh ngang hoặc ảnh chân dung có chủ thể ở giữa; chấp nhận JPG, JPEG, PNG, WebP (tối đa 8 MB).</span>
+</div>
+
+<div class="team-admin-grid">
+    @foreach (var member in Model)
+    {
+        <article class="team-admin-card" data-admin-reveal>
+            <div class="team-admin-preview">
+                @if (member.BackgroundImagePath is not null)
+                {
+                    <img src="@member.BackgroundImagePath" alt="Ảnh nền hiện tại của @member.FullName" />
+                }
+                else
+                {
+                    <span class="team-admin-placeholder" aria-hidden="true">@member.Initial</span>
+                }
+            </div>
+            <div class="team-admin-content">
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                    <span class="admin-kicker mb-0">Thành viên @member.SortOrder.ToString("00")</span>
+                    <span class="moc-badge moc-badge--neutral t-num">MSSV @member.StudentId</span>
+                </div>
+                <h2>@member.FullName</h2>
+
+                <form asp-action="UpdateBackground" method="post" enctype="multipart/form-data" class="mt-2">
+                    <input type="hidden" name="id" value="@member.Id" />
+                    <label class="form-label" for="background-@member.Id">@(member.BackgroundImagePath is null ? "Tải ảnh nền mới" : "Thay đổi ảnh nền")</label>
+                    <input class="form-control mb-3" id="background-@member.Id" name="backgroundImage" type="file" accept=".jpg,.jpeg,.png,.webp" required />
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-primary" type="submit">@(member.BackgroundImagePath is null ? "Tải ảnh lên" : "Cập nhật ảnh")</button>
+                    </div>
+                </form>
+
+                @if (member.BackgroundImagePath is not null)
+                {
+                    <form asp-action="RemoveBackground" method="post" class="mt-1">
+                        <input type="hidden" name="id" value="@member.Id" />
+                        <button class="btn btn-sm btn-outline-danger" type="submit">Gỡ ảnh nền hiện tại</button>
+                    </form>
+                }
+            </div>
+        </article>
+    }
+</div>

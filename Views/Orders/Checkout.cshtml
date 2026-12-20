@@ -1,0 +1,385 @@
+@using System.Globalization
+@model CheckoutViewModel
+@{
+    ViewData["Title"] = "Đặt hàng";
+    var cartItems = ViewBag.CartItems as IReadOnlyList<CartItem> ?? [];
+    var savedAddresses = ViewBag.SavedAddresses as IReadOnlyList<UserAddress> ?? [];
+    var defaultAddress = ViewBag.DefaultAddress as UserAddress;
+    var canSaveMoreAddresses = ViewBag.CanSaveMoreAddresses is true;
+    var labelPresets = new[] { "Nhà riêng", "Văn phòng", "Khác" };
+    var profileName = ViewBag.ProfileName as string ?? string.Empty;
+    var profilePhone = ViewBag.ProfilePhone as string ?? string.Empty;
+    var profileAddress = ViewBag.ProfileAddress as string ?? string.Empty;
+    var totalAmount = cartItems.Sum(item => item.LineTotal);
+    var totalQuantity = cartItems.Sum(item => item.Quantity);
+
+    var paypalConfigured = ViewBag.PaypalConfigured is true;
+    var paypalClientId = ViewBag.PaypalClientId as string ?? string.Empty;
+    var paypalCurrency = ViewBag.PaypalCurrency as string ?? "USD";
+    var paypalMode = ViewBag.PaypalMode as string ?? "Sandbox";
+    var vndPerUsdRate = ViewBag.VndPerUsdRate is decimal rate && rate > 0 ? rate : 25000m;
+    var paypalUsdTotal = ViewBag.PaypalUsdTotal is decimal usd ? usd : 0m;
+    var usdFormatted = paypalUsdTotal.ToString("0.00", CultureInfo.InvariantCulture);
+    var vnPayConfigured = ViewBag.VnPayConfigured is true;
+    var isPayPalSelected = paypalConfigured && Model.PaymentMethod == PaymentMethod.PayPal;
+    var isVnPaySelected = vnPayConfigured && Model.PaymentMethod == PaymentMethod.VnPay;
+    var isCodSelected = !isPayPalSelected && !isVnPaySelected;
+}
+
+<div class="wrap stack-5">
+    <div class="page-header" data-reveal>
+        <div>
+            <p class="t-label muted">Thanh toán đơn hàng</p>
+            <h1 id="checkout-heading">Thông tin giao hàng &amp; thanh toán</h1>
+            <p class="page-header__lead">Xác nhận địa chỉ người nhận và chọn thanh toán COD, VNPAY hoặc PayPal.</p>
+        </div>
+        <a class="link link--back" asp-controller="Cart" asp-action="Index">Quay lại giỏ sách</a>
+    </div>
+
+    <details class="checkout-mobile-summary">
+        <summary class="checkout-mobile-summary__toggle">
+            <span class="checkout-mobile-summary__label">
+                <span>Sách trong đơn (@totalQuantity cuốn)</span>
+                <span class="checkout-mobile-summary__chev" aria-hidden="true">▾</span>
+            </span>
+            <span class="checkout-mobile-summary__total">@totalAmount.ToString("N0") đ</span>
+        </summary>
+        <div class="checkout-mobile-summary__body stack-3">
+            <div class="checkout-items">
+                @foreach (var item in cartItems)
+                {
+                    <div class="checkout-item">
+                        @if (item.ImagePath is not null)
+                        {
+                            <img class="checkout-item__thumb" src="@item.ImagePath" alt="" aria-hidden="true" />
+                        }
+                        else
+                        {
+                            <div class="checkout-item__thumb" aria-hidden="true"></div>
+                        }
+                        <div class="checkout-item__meta">
+                            <span class="checkout-item__title">@item.Title</span>
+                            <span class="checkout-item__qty">SL: @item.Quantity × @item.UnitPrice.ToString("N0") đ</span>
+                        </div>
+                        <span class="checkout-item__price">@item.LineTotal.ToString("N0") đ</span>
+                    </div>
+                }
+            </div>
+            <div class="summary-list" style="margin-bottom:0">
+                <div class="summary-row summary-total">
+                    <span>Tổng thanh toán</span>
+                    <strong>@totalAmount.ToString("N0") đ</strong>
+                </div>
+            </div>
+        </div>
+    </details>
+
+    <div class="split-panel">
+        <form asp-action="Checkout" method="post" class="surface-card stack-5"
+              aria-labelledby="checkout-heading"
+              data-checkout-form
+              data-profile-name="@profileName"
+              data-profile-phone="@profilePhone"
+              data-profile-address="@profileAddress"
+              data-paypal-enabled="@(paypalConfigured ? "true" : "false")"
+              data-paypal-create-url="@Url.Action("CreatePayPalOrder", "Orders")"
+              data-paypal-capture-url="@Url.Action("CapturePayPalOrder", "Orders")"
+              data-paypal-fail-url="@Url.Action("PaymentFail", "Orders")">
+            <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+            <section class="checkout-step" aria-labelledby="checkout-step-1">
+                <div class="checkout-step__head">
+                    <span class="checkout-step__num">Bước 01</span>
+                    <h2 id="checkout-step-1" class="checkout-step__title">Thông tin người nhận</h2>
+                </div>
+
+                <fieldset class="checkout-fieldset stack-2">
+                    <legend class="field-label">Người nhận đơn hàng</legend>
+                    <div class="radio-list">
+                        <label class="radio-option" for="deliver-to-myself">
+                            <input id="deliver-to-myself" asp-for="DeliverToMyself" type="radio" value="true" />
+                            <span>Giao cho tôi — điền sẵn địa chỉ mặc định@(defaultAddress is not null ? $" ({defaultAddress.Label})" : "") và cập nhật địa chỉ mặc định nếu thay đổi</span>
+                        </label>
+                        <label class="radio-option" for="deliver-to-other">
+                            <input id="deliver-to-other" asp-for="DeliverToMyself" type="radio" value="false" />
+                            <span>Giao cho người khác — chọn nhanh từ sổ địa chỉ hoặc nhập địa chỉ mới</span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <div id="saved-address-picker" class="checkout-address-picker stack-3" hidden="@Model.DeliverToMyself">
+                    <div class="checkout-address-picker__head">
+                        <span class="field-label">Chọn nhanh từ sổ địa chỉ (@savedAddresses.Count)</span>
+                        <a class="link t-small" asp-controller="Account" asp-action="Addresses">Quản lý sổ địa chỉ</a>
+                    </div>
+
+                    <div class="checkout-address-grid" role="group" aria-label="Danh sách địa chỉ đã lưu">
+                        @foreach (var addr in savedAddresses)
+                        {
+                            <button type="button"
+                                    class="checkout-address-option"
+                                    data-pick-address
+                                    data-address-id="@addr.Id"
+                                    data-recipient="@addr.RecipientName"
+                                    data-phone="@addr.Phone"
+                                    data-address="@addr.AddressLine"
+                                    aria-pressed="false">
+                                <span class="checkout-address-option__top">
+                                    <span class="address-label-pill">@addr.Label</span>
+                                    @if (addr.IsDefault)
+                                    {
+                                        <span class="address-default-badge">Mặc định</span>
+                                    }
+                                </span>
+                                <strong class="checkout-address-option__name">@addr.RecipientName</strong>
+                                <span class="t-small muted">@addr.Phone</span>
+                                <span class="checkout-address-option__line">@addr.AddressLine</span>
+                            </button>
+                        }
+
+                        <button type="button"
+                                class="checkout-address-option checkout-address-option--new is-selected"
+                                data-pick-new-address
+                                aria-pressed="true">
+                            <span class="checkout-address-option__new-icon" aria-hidden="true">+</span>
+                            <strong class="checkout-address-option__name">Nhập địa chỉ mới</strong>
+                            <span class="t-small muted">Tự điền thông tin người nhận ở bên dưới</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="checkout-field-row">
+                    <div class="field-group" style="margin-bottom:0">
+                        <label class="field-label" asp-for="CustomerName">Họ tên người nhận <span aria-hidden="true">*</span></label>
+                        <input class="input" asp-for="CustomerName" autocomplete="name" enterkeyhint="next" required />
+                        <span class="field-error" asp-validation-for="CustomerName"></span>
+                    </div>
+
+                    <div class="field-group" style="margin-bottom:0">
+                        <label class="field-label" asp-for="Phone">Số điện thoại <span aria-hidden="true">*</span></label>
+                        <input class="input" asp-for="Phone" autocomplete="tel" inputmode="tel" minlength="8" maxlength="20" enterkeyhint="next" aria-describedby="checkout-phone-hint" required />
+                        <span class="field-hint" id="checkout-phone-hint">8–20 chữ số để nhân viên giao hàng liên hệ.</span>
+                        <span class="field-error" asp-validation-for="Phone"></span>
+                    </div>
+                </div>
+
+                <div class="field-group" style="margin-bottom:0">
+                    <label class="field-label" asp-for="Address">Địa chỉ giao hàng <span aria-hidden="true">*</span></label>
+                    <textarea class="textarea" asp-for="Address" autocomplete="street-address" rows="3" required></textarea>
+                    <span class="field-error" asp-validation-for="Address"></span>
+                </div>
+
+                @if (canSaveMoreAddresses)
+                {
+                    <div id="save-address-option" class="checkout-save-box stack-3" hidden="@Model.DeliverToMyself">
+                        <label class="address-default-check" for="checkout-save-new-address">
+                            <input type="checkbox" asp-for="SaveNewAddress" id="checkout-save-new-address" />
+                            <span>Lưu địa chỉ này vào sổ địa chỉ cho lần đặt sau</span>
+                        </label>
+                        <div id="checkout-new-label-wrap" class="stack-2" hidden="@(!Model.SaveNewAddress)">
+                            <label class="field-label" asp-for="NewAddressLabel">Nhãn địa chỉ</label>
+                            <div class="label-chips" role="group" aria-label="Chọn nhanh nhãn địa chỉ mới">
+                                @foreach (var preset in labelPresets)
+                                {
+                                    <button type="button"
+                                            class="label-chip @(string.Equals(Model.NewAddressLabel, preset, StringComparison.OrdinalIgnoreCase) ? "is-active" : null)"
+                                            data-checkout-label-preset="@preset">@preset</button>
+                                }
+                            </div>
+                            <input class="input" asp-for="NewAddressLabel" id="checkout-new-address-label" maxlength="30" placeholder="Ví dụ: Nhà riêng, Văn phòng..." />
+                        </div>
+                    </div>
+                }
+
+                <div class="field-group" style="margin-bottom:0">
+                    <label class="field-label" asp-for="Note"></label>
+                    <textarea class="textarea" asp-for="Note" rows="2" placeholder="Ví dụ: Giao giờ hành chính"></textarea>
+                    <span class="field-error" asp-validation-for="Note"></span>
+                </div>
+            </section>
+
+            <section class="checkout-step" aria-labelledby="checkout-step-2">
+                <div class="checkout-step__head">
+                    <span class="checkout-step__num">Bước 02</span>
+                    <h2 id="checkout-step-2" class="checkout-step__title">Phương thức thanh toán</h2>
+                </div>
+
+                <fieldset class="checkout-fieldset stack-2">
+                    <legend class="visually-hidden">Chọn phương thức thanh toán</legend>
+                    <div class="radio-list">
+                        <label class="radio-option payment-option" for="pay-method-cod">
+                            <input id="pay-method-cod"
+                                   type="radio"
+                                   name="PaymentMethod"
+                                   value="@PaymentMethod.Cod"
+                                   checked="@isCodSelected"
+                                   aria-controls="payment-panel-cod"
+                                   aria-expanded="@(isCodSelected ? "true" : "false")" />
+                            <span class="payment-option__body">
+                                <strong class="payment-option__title">Thanh toán khi nhận hàng (COD)</strong>
+                                <span class="payment-option__desc">Kiểm tra sách và thanh toán tiền mặt trực tiếp khi nhân viên giao hàng tới.</span>
+                            </span>
+                        </label>
+
+                        @if (vnPayConfigured)
+                        {
+                            <label class="radio-option payment-option" for="pay-method-vnpay">
+                                <input id="pay-method-vnpay"
+                                       type="radio"
+                                       name="PaymentMethod"
+                                       value="@PaymentMethod.VnPay"
+                                       checked="@isVnPaySelected"
+                                       aria-controls="payment-panel-vnpay"
+                                       aria-expanded="@(isVnPaySelected ? "true" : "false")" />
+                                <span class="payment-option__body">
+                                    <strong class="payment-option__title">Thanh toán trực tuyến qua VNPAY</strong>
+                                    <span class="payment-option__desc">Cổng nội địa (ATM nội địa / QR / thẻ ngân hàng) · thanh toán trực tiếp @totalAmount.ToString("N0") đ.</span>
+                                </span>
+                            </label>
+                        }
+
+                        @if (paypalConfigured)
+                        {
+                            <label class="radio-option payment-option" for="pay-method-paypal">
+                                <input id="pay-method-paypal"
+                                       type="radio"
+                                       name="PaymentMethod"
+                                       value="@PaymentMethod.PayPal"
+                                       checked="@isPayPalSelected"
+                                       aria-controls="payment-panel-paypal"
+                                       aria-expanded="@(isPayPalSelected ? "true" : "false")" />
+                                <span class="payment-option__body">
+                                    <strong class="payment-option__title">Thanh toán trực tuyến qua PayPal</strong>
+                                    <span class="payment-option__desc">Thanh toán quốc tế (@paypalMode) · quy đổi tạm tính $@usdFormatted @paypalCurrency (1 USD = @vndPerUsdRate.ToString("N0") đ).</span>
+                                </span>
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+
+                <div id="payment-panel-cod" class="stack-3" hidden="@(!isCodSelected)">
+                    <p class="t-small muted" style="margin:0">
+                        Đơn hàng được xác nhận ngay sau khi đặt. Bạn thanh toán đúng <strong>@totalAmount.ToString("N0") đ</strong> khi nhận sách.
+                    </p>
+
+                    <button type="submit" id="cod-submit-btn" class="btn btn--primary" style="width:100%">
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M8.5 12.5l2.3 2.3 4.8-5" />
+                        </svg>
+                        <span data-btn-label>Xác nhận đặt hàng · @totalAmount.ToString("N0") đ</span>
+                    </button>
+                </div>
+
+                @if (vnPayConfigured)
+                {
+                    <div id="payment-panel-vnpay" class="paypal-panel stack-4" hidden="@(!isVnPaySelected)">
+                        <div class="paypal-summary">
+                            <div class="summary-row">
+                                <span class="muted">Cổng thanh toán</span>
+                                <strong>VNPAY Sandbox</strong>
+                            </div>
+                            <div class="summary-row summary-total">
+                                <span>Thanh toán qua VNPAY</span>
+                                <strong>@totalAmount.ToString("N0") đ</strong>
+                            </div>
+                        </div>
+
+                        <p class="t-small muted" style="margin:0">
+                            Bạn sẽ được chuyển sang trang thanh toán an toàn của VNPAY để xác thực thẻ/OTP và tự động quay về biên lai đơn hàng sau khi hoàn tất.
+                        </p>
+
+                        <button type="submit" id="vnpay-submit-btn" class="btn btn--primary" style="width:100%">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="2.5" y="5.5" width="19" height="13" rx="2" />
+                                <path d="M2.5 10h19" />
+                                <path d="M6.5 14.5h4" />
+                            </svg>
+                            <span data-btn-label>Thanh toán qua VNPAY · @totalAmount.ToString("N0") đ</span>
+                        </button>
+                    </div>
+                }
+
+                @if (paypalConfigured)
+                {
+                    <div id="payment-panel-paypal" class="paypal-panel stack-3" hidden="@(!isPayPalSelected)">
+                        <div class="paypal-summary">
+                            <div class="summary-row">
+                                <span class="muted">Tổng tiền hàng (VND)</span>
+                                <strong>@totalAmount.ToString("N0") đ</strong>
+                            </div>
+                            <div class="summary-row">
+                                <span class="muted">Tỷ giá quy đổi (@paypalMode)</span>
+                                <span>1 @paypalCurrency = @vndPerUsdRate.ToString("N0") đ</span>
+                            </div>
+                            <div class="summary-row summary-total">
+                                <span>Thanh toán qua PayPal</span>
+                                <strong>$@usdFormatted @paypalCurrency</strong>
+                            </div>
+                        </div>
+
+                        <div id="paypal-status" class="paypal-status" role="status" aria-live="polite" hidden></div>
+
+                        <div id="paypal-button-container" class="paypal-buttons-wrap">
+                            <p id="paypal-loading" class="paypal-loading">Đang tải nút thanh toán PayPal...</p>
+                        </div>
+
+                        <p class="t-small muted" style="margin:0">
+                            Hoàn tất thông tin giao hàng phía trên rồi nhấn nút PayPal để mở cửa sổ xác nhận thanh toán an toàn.
+                        </p>
+                    </div>
+                }
+            </section>
+        </form>
+
+        <aside class="surface-card stack-4">
+            <h2 class="summary-card__title">Sách trong đơn (@totalQuantity cuốn)</h2>
+
+            <div class="checkout-items">
+                @foreach (var item in cartItems)
+                {
+                    <div class="checkout-item">
+                        @if (item.ImagePath is not null)
+                        {
+                            <img class="checkout-item__thumb" src="@item.ImagePath" alt="" aria-hidden="true" />
+                        }
+                        else
+                        {
+                            <div class="checkout-item__thumb" aria-hidden="true"></div>
+                        }
+                        <div class="checkout-item__meta">
+                            <span class="checkout-item__title">@item.Title</span>
+                            <span class="checkout-item__qty">SL: @item.Quantity × @item.UnitPrice.ToString("N0") đ</span>
+                        </div>
+                        <span class="checkout-item__price">@item.LineTotal.ToString("N0") đ</span>
+                    </div>
+                }
+            </div>
+
+            <div class="summary-list" style="margin-bottom:0">
+                <div class="summary-row">
+                    <span class="muted">Giao hàng</span>
+                    <span>Tiêu chuẩn toàn quốc</span>
+                </div>
+                <div class="summary-row summary-total">
+                    <span id="summary-payment-label">@(isPayPalSelected ? "Tổng thanh toán (PayPal)" : isVnPaySelected ? "Tổng thanh toán (VNPAY)" : "Tổng thanh toán (COD)")</span>
+                    <strong>@totalAmount.ToString("N0") đ</strong>
+                </div>
+                @if (paypalConfigured)
+                {
+                    <div id="summary-usd-row" class="summary-row" hidden="@(!isPayPalSelected)">
+                        <span class="muted">Tương đương PayPal</span>
+                        <strong>$@usdFormatted @paypalCurrency</strong>
+                    </div>
+                }
+            </div>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    @if (paypalConfigured)
+    {
+        <script src="https://www.paypal.com/sdk/js?client-id=@Uri.EscapeDataString(paypalClientId)&currency=@Uri.EscapeDataString(paypalCurrency)&intent=capture"></script>
+    }
+}

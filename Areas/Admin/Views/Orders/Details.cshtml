@@ -1,0 +1,195 @@
+@using System.Globalization
+@model Order
+@{
+    ViewData["Title"] = $"Đơn hàng #{Model.Id}";
+    var allowedNextStatuses = ViewBag.AllowedNextStatuses as IReadOnlyList<OrderStatus> ?? [];
+    var orderBadge = Model.Status switch
+    {
+        OrderStatus.Pending => "moc-badge--pending",
+        OrderStatus.Confirmed => "moc-badge--confirmed",
+        OrderStatus.Shipping => "moc-badge--shipping",
+        OrderStatus.Completed => "moc-badge--completed",
+        OrderStatus.Cancelled => "moc-badge--cancelled",
+        _ => "moc-badge--neutral"
+    };
+    var paymentBadge = Model.PaymentStatus switch
+    {
+        PaymentStatus.Paid => "moc-badge--paid",
+        PaymentStatus.Failed => "moc-badge--failed",
+        PaymentStatus.Refunded => "moc-badge--refunded",
+        _ => "moc-badge--unpaid"
+    };
+    var steps = new[]
+    {
+        (OrderStatus.Pending, "Chờ xác nhận"),
+        (OrderStatus.Confirmed, "Đã xác nhận"),
+        (OrderStatus.Shipping, "Đang giao"),
+        (OrderStatus.Completed, "Hoàn thành")
+    };
+    int currentStepIndex = Model.Status switch
+    {
+        OrderStatus.Pending => 0,
+        OrderStatus.Confirmed => 1,
+        OrderStatus.Shipping => 2,
+        OrderStatus.Completed => 3,
+        _ => -1
+    };
+}
+
+<div class="page-heading">
+    <div>
+        <div class="admin-kicker">Chi tiết đơn hàng</div>
+        <h1>Đơn hàng #@Model.Id</h1>
+        <p class="page-heading__lead t-num">Đặt lúc @Model.OrderDate.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · @Model.OrderDetails.Sum(d => d.Quantity) cuốn sách</p>
+    </div>
+    <div class="page-heading__actions">
+        <span class="moc-badge @orderBadge">@Model.Status.GetDisplayName()</span>
+        <a class="btn btn-outline-secondary" asp-action="Index">← Danh sách đơn</a>
+    </div>
+</div>
+
+@if (Model.Status == OrderStatus.Cancelled)
+{
+    <div class="admin-notice admin-notice--danger">
+        <span>Đơn hàng này đã bị hủy. Tồn kho sách đã được hoàn lại theo quy định.</span>
+    </div>
+}
+else
+{
+    <div class="order-timeline" aria-label="Tiến trình đơn hàng" data-admin-reveal>
+        @for (var i = 0; i < steps.Length; i++)
+        {
+            var stepClass = i < currentStepIndex ? "is-done" : i == currentStepIndex ? "is-current" : string.Empty;
+            <div class="timeline-step @stepClass">
+                <span class="timeline-step__dot" aria-hidden="true">@(i < currentStepIndex ? "✓" : (i + 1).ToString())</span>
+                <span>@steps[i].Item2</span>
+            </div>
+        }
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <section class="admin-panel" data-admin-reveal aria-labelledby="order-items-heading">
+            <div class="admin-panel__head">
+                <h2 id="order-items-heading" class="admin-panel__title">Chi tiết sản phẩm</h2>
+                <span class="small text-muted t-num">@Model.OrderDetails.Count đầu sách</span>
+            </div>
+            <div class="admin-table-wrap" tabindex="0" role="region" aria-labelledby="order-items-heading">
+                <table class="admin-table admin-table--stack">
+                    <thead>
+                        <tr>
+                            <th>Sách</th>
+                            <th class="text-end">Đơn giá</th>
+                            <th class="text-end">SL</th>
+                            <th class="text-end">Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var detail in Model.OrderDetails)
+                        {
+                            <tr>
+                                <td data-label="Sách" class="fw-medium">@detail.Book.Title</td>
+                                <td data-label="Đơn giá" class="text-end t-num">@detail.UnitPrice.ToString("N0") đ</td>
+                                <td data-label="Số lượng" class="text-end t-num">@detail.Quantity</td>
+                                <td data-label="Thành tiền" class="text-end fw-semibold t-num">@((detail.UnitPrice * detail.Quantity).ToString("N0")) đ</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th colspan="3" class="text-end">Tổng cộng</th>
+                            <th class="text-end t-num">@Model.TotalAmount.ToString("N0") đ</th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-lg-4 d-grid gap-3 align-content-start">
+        <section class="admin-panel" data-admin-reveal>
+            <div class="admin-panel__head">
+                <h2 class="admin-panel__title">Cập nhật trạng thái</h2>
+            </div>
+            <div class="admin-panel__body">
+                @if (allowedNextStatuses.Count > 0)
+                {
+                    <form asp-action="UpdateStatus" method="post" class="d-grid gap-3">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <div>
+                            <label for="status" class="form-label">Chuyển sang trạng thái tiếp theo</label>
+                            <select id="status" name="status" class="form-select">
+                                @foreach (var nextStatus in allowedNextStatuses)
+                                {
+                                    <option value="@nextStatus">@nextStatus.GetDisplayName()</option>
+                                }
+                            </select>
+                        </div>
+                        <button class="btn btn-primary w-100" type="submit">Xác nhận cập nhật</button>
+                        <small class="text-muted">Hủy đơn sẽ tự động hoàn lại tồn kho đúng một lần.</small>
+                    </form>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">Đơn hàng đã ở trạng thái kết thúc và không thể chuyển tiếp.</p>
+                }
+            </div>
+        </section>
+
+        <section class="admin-panel" data-admin-reveal>
+            <div class="admin-panel__head">
+                <h2 class="admin-panel__title">Thanh toán</h2>
+                <span class="moc-badge @paymentBadge">@Model.PaymentStatus.GetDisplayName()</span>
+            </div>
+            <div class="admin-panel__body d-grid gap-2">
+                <div class="d-flex justify-content-between gap-2 small">
+                    <span class="text-muted">Phương thức</span>
+                    <strong>@Model.PaymentMethod.GetDisplayName()</strong>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.PaymentTransactionId))
+                {
+                    <div class="d-flex justify-content-between gap-2 small">
+                        <span class="text-muted">Mã giao dịch</span>
+                        <code class="text-break">@Model.PaymentTransactionId</code>
+                    </div>
+                }
+                @if (Model.PaidUsdAmount.HasValue)
+                {
+                    <div class="d-flex justify-content-between gap-2 small t-num">
+                        <span class="text-muted">Quy đổi USD</span>
+                        <strong>$@Model.PaidUsdAmount.Value.ToString("0.00", CultureInfo.InvariantCulture) USD</strong>
+                    </div>
+                }
+                @if (Model.PaidAt.HasValue)
+                {
+                    <div class="d-flex justify-content-between gap-2 small t-num">
+                        <span class="text-muted">Thời gian thanh toán</span>
+                        <span>@Model.PaidAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="admin-panel" data-admin-reveal>
+            <div class="admin-panel__head">
+                <h2 class="admin-panel__title">Thông tin giao nhận</h2>
+            </div>
+            <div class="admin-panel__body d-grid gap-2">
+                <div class="fw-semibold">@Model.CustomerName</div>
+                <div class="small t-num">@Model.Phone</div>
+                <div class="small text-muted">@Model.Address</div>
+                @if (!string.IsNullOrWhiteSpace(Model.Note))
+                {
+                    <div class="admin-notice mb-0 mt-1">
+                        <div>
+                            <div class="small fw-semibold">Ghi chú khách hàng</div>
+                            <div class="small">@Model.Note</div>
+                        </div>
+                    </div>
+                }
+                <div class="small text-muted pt-2 border-top">Tài khoản: @Model.User.Email</div>
+            </div>
+        </section>
+    </div>
+</div>

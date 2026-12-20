@@ -1,0 +1,127 @@
+@using MVC_nhaSach.Services
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "Hồ sơ cá nhân";
+    var isEditing = ViewBag.IsEditingProfile as bool? ?? false;
+    var email = ViewBag.Email as string ?? string.Empty;
+    var defaultAddress = ViewBag.DefaultAddress as UserAddress;
+    var addressCount = ViewBag.AddressCount as int? ?? 0;
+}
+
+<div class="wrap stack-5">
+    <div class="page-header" data-reveal>
+        <div>
+            <h1>Hồ sơ cá nhân</h1>
+            <p class="page-header__lead">Quản lý thông tin liên hệ tài khoản và theo dõi địa chỉ giao hàng mặc định.</p>
+        </div>
+        @if (!isEditing)
+        {
+            <div class="row-wrap">
+                <a class="btn btn--primary" asp-action="Profile" asp-route-edit="true">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                    </svg>
+                    <span>Chỉnh sửa hồ sơ</span>
+                </a>
+            </div>
+        }
+    </div>
+
+    <partial name="_AccountTabs" />
+
+    <div class="profile-grid">
+        <section class="surface-card stack-4" aria-labelledby="profile-info-heading" data-reveal style="--reveal-i:0">
+            <div class="profile-card__head">
+                <div>
+                    <p class="t-label muted">Chủ tài khoản</p>
+                    <h2 id="profile-info-heading" class="summary-card__title">Thông tin tài khoản</h2>
+                </div>
+            </div>
+
+            @if (!isEditing)
+            {
+                <div class="summary-list" style="margin-bottom:0">
+                    <div class="summary-row">
+                        <span class="muted">Email đăng nhập</span>
+                        <strong>@email</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span class="muted">Tên hiển thị</span>
+                        <span>@(string.IsNullOrWhiteSpace(Model.FullName) ? "Chưa cập nhật" : Model.FullName)</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="muted">SĐT liên hệ</span>
+                        <span>@(string.IsNullOrWhiteSpace(Model.Phone) ? "Chưa cập nhật" : Model.Phone)</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <form asp-action="Profile" method="post" class="stack-4">
+                    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+                    <div class="field-group" style="margin-bottom:0">
+                        <label class="field-label" asp-for="FullName"></label>
+                        <input class="input" asp-for="FullName" autocomplete="name" required />
+                        <span class="field-error" asp-validation-for="FullName"></span>
+                    </div>
+
+                    <div class="field-group" style="margin-bottom:0">
+                        <label class="field-label" asp-for="Phone"></label>
+                        <input class="input" asp-for="Phone" autocomplete="tel" inputmode="tel" minlength="8" maxlength="20" required />
+                        <span class="field-error" asp-validation-for="Phone"></span>
+                    </div>
+
+                    <div class="row-wrap">
+                        <button type="submit" class="btn btn--primary">Lưu thay đổi</button>
+                        <a class="btn btn--secondary" asp-action="Profile">Hủy</a>
+                    </div>
+                </form>
+            }
+        </section>
+
+        <section class="surface-card stack-4" aria-labelledby="profile-default-address-heading" data-reveal style="--reveal-i:1">
+            <div class="profile-card__head">
+                <div>
+                    <p class="t-label muted">Dùng cho “Giao cho tôi”</p>
+                    <h2 id="profile-default-address-heading" class="summary-card__title">Địa chỉ mặc định</h2>
+                </div>
+                <a class="link t-small" asp-action="Addresses">Quản lý sổ địa chỉ</a>
+            </div>
+
+            @if (defaultAddress is not null)
+            {
+                var sameAsAccount = string.Equals(defaultAddress.RecipientName.Trim(), Model.FullName.Trim(), StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(defaultAddress.Phone.Trim(), Model.Phone.Trim(), StringComparison.OrdinalIgnoreCase);
+                <div class="address-preview stack-2">
+                    <div class="row-wrap" style="gap:var(--s-2)">
+                        <span class="address-label-pill">@defaultAddress.Label</span>
+                        <span class="address-default-badge">Mặc định</span>
+                    </div>
+                    <p class="address-card__name" style="margin-top:4px">@defaultAddress.AddressLine</p>
+                    @if (sameAsAccount)
+                    {
+                        <span class="t-small muted">Người nhận: Giống thông tin tài khoản</span>
+                    }
+                    else
+                    {
+                        <span class="t-small muted address-card__phone">Người nhận: <strong>@defaultAddress.RecipientName</strong> · @defaultAddress.Phone</span>
+                    }
+                </div>
+                <div class="t-small muted">
+                    Hiện có <strong>@addressCount</strong> / @IShippingAddressService.MaxAddressesPerUser địa chỉ đã lưu.
+                </div>
+            }
+            else
+            {
+                <div class="stack-3">
+                    <p class="t-small muted" style="margin:0">Bạn chưa lưu địa chỉ giao hàng nào. Hãy thêm địa chỉ đầu tiên để đặt sách nhanh hơn ở bước thanh toán.</p>
+                    <div>
+                        <a class="btn btn--secondary btn--sm" asp-action="Addresses">Thêm địa chỉ đầu tiên</a>
+                    </div>
+                </div>
+            }
+        </section>
+    </div>
+</div>

@@ -1,0 +1,81 @@
+@model IReadOnlyList<TeamMember>
+@{
+    ViewData["Title"] = "Giới thiệu nhóm LXM";
+    ViewData["Description"] = "Giới thiệu đội ngũ phát triển nhóm LXM đứng sau Nhà sách Mộc — hệ thống bán sách trực tuyến trên ASP.NET Core MVC hỗ trợ COD, VNPAY và PayPal.";
+}
+
+<div class="wrap stack-5">
+    <div class="page-header" data-reveal>
+        <div>
+            <p class="t-label muted">Đội ngũ thực hiện</p>
+            <h1>Nhóm phát triển LXM</h1>
+            <p class="page-header__lead">Hai thành viên cùng thiết kế và phát triển Nhà sách Mộc — hệ thống bán sách trực tuyến gọn nhẹ, minh bạch tồn kho và dễ sử dụng.</p>
+        </div>
+        <a class="btn btn--primary" asp-controller="Books" asp-action="Index">Khám phá tủ sách</a>
+    </div>
+
+    <div class="team-grid">
+        @{ var memberIdx = 0; }
+        @foreach (var member in Model)
+        {
+            <article class="member-tile" data-reveal="scale" style="--reveal-i:@(memberIdx++)">
+                @if (member.BackgroundImagePath is not null)
+                {
+                    <img class="member-tile__bg" src="@member.BackgroundImagePath" alt="" aria-hidden="true" />
+                }
+                <div class="member-tile__avatar" aria-hidden="true">@member.Initial</div>
+                <span class="t-label muted">Thành viên @member.SortOrder.ToString("00")</span>
+                <h3>@member.FullName</h3>
+                <p class="t-small muted mono">MSSV @member.StudentId</p>
+            </article>
+        }
+    </div>
+
+    <section class="surface-card about-location" aria-labelledby="about-location-h" data-reveal="fade" style="--reveal-i:1">
+        <div class="about-location__info stack-4">
+            <div class="stack-2">
+                <p class="t-label muted">Liên hệ &amp; vị trí</p>
+                <h2 id="about-location-h">Thông tin dự án &amp; bản đồ cửa hàng</h2>
+                <p>Nhà sách Mộc được xây dựng bằng ASP.NET Core MVC, Entity Framework Core và SQL Server, tập trung vào trải nghiệm tìm kiếm sách tiếng Việt, quản lý giỏ hàng đồng bộ và quy trình đặt hàng trực tuyến hỗ trợ COD, VNPAY và PayPal.</p>
+            </div>
+
+            <div class="about-location__meta stack-2">
+                <p class="t-label muted">Địa chỉ liên hệ</p>
+                <address id="store-address-text" class="about-location__address">95/94/6/7, Lê Văn Lương, Khu Phố 1, Phường Tân Hưng, Thành phố Hồ Chí Minh</address>
+                <p class="t-small muted mono">10.749319°N, 106.707188°E</p>
+            </div>
+
+            <div class="about-location__actions">
+                <a class="btn btn--primary btn--sm"
+                   href="https://maps.app.goo.gl/XnpG2aFkMG3YDzXHA?g_st=ac"
+                   target="_blank"
+                   rel="noopener noreferrer">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 21s-6.5-5.8-6.5-11.2a6.5 6.5 0 1 1 13 0C18.5 15.2 12 21 12 21Z" />
+                        <circle cx="12" cy="9.8" r="2.3" />
+                    </svg>
+                    <span>Mở trên Google Maps</span>
+                </a>
+                <span class="about-location__copy-wrap">
+                    <button type="button"
+                            class="btn btn--secondary btn--sm"
+                            command="--copy"
+                            commandfor="store-address-text"
+                            data-copy-success="Đã sao chép địa chỉ">
+                        <span>Sao chép địa chỉ</span>
+                    </button>
+                    <span class="about-location__copy-status t-small muted" role="status" aria-live="polite"></span>
+                </span>
+            </div>
+        </div>
+
+        <div class="about-map__frame" data-map-stage>
+            <iframe class="about-map__iframe"
+                    title="Bản đồ vị trí Nhà sách Mộc tại 95/94/6/7 Lê Văn Lương, Phường Tân Hưng, Thành phố Hồ Chí Minh"
+                    src="https://maps.google.com/maps?q=10.7493192,106.7071879&amp;hl=vi&amp;z=17&amp;output=embed"
+                    loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade"
+                    allowfullscreen></iframe>
+        </div>
+    </section>
+</div>

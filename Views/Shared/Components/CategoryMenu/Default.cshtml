@@ -1,0 +1,22 @@
+@model IEnumerable<Category>
+<div class="wrap grid">
+    <div class="span-12 stack-3">
+        <p class="t-label muted">Thể loại sách</p>
+        @if (!Model.Any())
+        {
+            <p class="t-small muted">Chưa có thể loại sách.</p>
+        }
+        else
+        {
+            <div class="nav-cat-grid">
+                @foreach (var category in Model)
+                {
+                    <a class="nav-cat-link" asp-area="" asp-controller="Books" asp-action="Index" asp-route-categoryId="@category.Id">
+                        <span>@category.Name</span>
+                        <span class="muted">→</span>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</div>

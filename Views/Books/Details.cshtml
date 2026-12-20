@@ -1,0 +1,265 @@
+@using System.Text.Encodings.Web
+@using System.Text.Json
+@model BookDetailViewModel
+@{
+    var book = Model.Book;
+    var baseUrl = $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var canonicalPath = !string.IsNullOrWhiteSpace(book.Slug)
+        ? Url.RouteUrl("BookDetailsBySlug", new { slug = book.Slug }) ?? $"/sach/{book.Slug}"
+        : Url.Action("Details", "Books", new { id = book.Id }) ?? $"/Books/Details/{book.Id}";
+    var canonicalUrl = $"{baseUrl}{canonicalPath}";
+
+    var seoTitle = $"{book.Title} — {book.Author}";
+    if (seoTitle.Length > 52)
+    {
+        seoTitle = book.Title;
+    }
+
+    var rawSummary = string.IsNullOrWhiteSpace(book.Description)
+        ? $"Đặt mua sách {book.Title} của tác giả {book.Author} thuộc thể loại {book.Category.Name} tại Nhà sách Mộc."
+        : book.Description.Trim();
+    var seoDescription = $"Mua sách {book.Title} ({book.Author}) giá {book.Price:N0} đ tại Nhà sách Mộc. {rawSummary}";
+    if (seoDescription.Length > 165)
+    {
+        seoDescription = seoDescription[..162].TrimEnd() + "...";
+    }
+
+    string ResolveOgImagePath(string? imagePath)
+    {
+        if (!string.IsNullOrWhiteSpace(imagePath))
+        {
+            if (imagePath.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+                || imagePath.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
+                || imagePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+                || imagePath.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
+            {
+                return imagePath;
+            }
+
+            if (imagePath.StartsWith("/images/covers/", StringComparison.OrdinalIgnoreCase)
+                && imagePath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                var fileName = System.IO.Path.GetFileNameWithoutExtension(imagePath);
+                return $"/images/og/{fileName}.png";
+            }
+        }
+
+        return "/assets/img/photo-f61756279-1280.jpg";
+    }
+
+    var ogImageRelative = ResolveOgImagePath(book.ImagePath);
+    var ogImageAbsolute = $"{baseUrl}{ogImageRelative}";
+    var ogTitle = $"{book.Title} — {book.Author} | Nhà sách Mộc";
+
+    ViewData["Title"] = seoTitle;
+    ViewData["Description"] = seoDescription;
+    ViewData["CanonicalUrl"] = canonicalUrl;
+    ViewData["OgType"] = "book";
+    ViewData["OgTitle"] = ogTitle;
+    ViewData["OgDescription"] = seoDescription;
+    ViewData["OgImage"] = ogImageAbsolute;
+    ViewData["OgImageAlt"] = $"Bìa sách {book.Title} của tác giả {book.Author}";
+    ViewData["EnableCoverTransition"] = false;
+
+    var jsonLdObject = new Dictionary<string, object?>
+    {
+        ["@context"] = "https://schema.org",
+        ["@graph"] = new object[]
+        {
+            new Dictionary<string, object?>
+            {
+                ["@type"] = "Book",
+                ["name"] = book.Title,
+                ["author"] = new Dictionary<string, object?>
+                {
+                    ["@type"] = "Person",
+                    ["name"] = book.Author
+                },
+                ["genre"] = book.Category.Name,
+                ["inLanguage"] = "vi",
+                ["description"] = rawSummary,
+                ["image"] = ogImageAbsolute,
+                ["url"] = canonicalUrl,
+                ["offers"] = new Dictionary<string, object?>
+                {
+                    ["@type"] = "Offer",
+                    ["priceCurrency"] = "VND",
+                    ["price"] = book.Price,
+                    ["availability"] = book.StockQuantity > 0
+                        ? "https://schema.org/InStock"
+                        : "https://schema.org/OutOfStock",
+                    ["url"] = canonicalUrl
+                }
+            },
+            new Dictionary<string, object?>
+            {
+                ["@type"] = "BreadcrumbList",
+                ["itemListElement"] = new object[]
+                {
+                    new Dictionary<string, object?> { ["@type"] = "ListItem", ["position"] = 1, ["name"] = "Trang chủ", ["item"] = $"{baseUrl}/" },
+                    new Dictionary<string, object?> { ["@type"] = "ListItem", ["position"] = 2, ["name"] = "Cửa hàng sách", ["item"] = $"{baseUrl}/Books" },
+                    new Dictionary<string, object?> { ["@type"] = "ListItem", ["position"] = 3, ["name"] = book.Category.Name, ["item"] = $"{baseUrl}/Books?CategoryId={book.CategoryId}" },
+                    new Dictionary<string, object?> { ["@type"] = "ListItem", ["position"] = 4, ["name"] = book.Title, ["item"] = canonicalUrl }
+                }
+            }
+        }
+    };
+
+    var jsonLd = JsonSerializer.Serialize(jsonLdObject, new JsonSerializerOptions
+    {
+        Encoder = JavaScriptEncoder.Default,
+        WriteIndented = false
+    });
+}
+
+@section StructuredData {
+    @Html.Raw($"<script type=\"application/ld+json\">{jsonLd}</script>")
+}
+
+<div class="wrap stack-5">
+    <nav class="t-small muted" aria-label="Đường dẫn">
+        <a asp-controller="Home" asp-action="Index">Trang chủ</a> /
+        <a asp-controller="Books" asp-action="Index">Cửa hàng</a> /
+        <a asp-controller="Books" asp-action="Index" asp-route-categoryId="@book.CategoryId">@book.Category.Name</a>
+    </nav>
+
+    <div class="detail-grid">
+        <div class="detail-cover">
+            @if (book.ImagePath is not null)
+            {
+                <img src="@book.ImagePath" width="600" height="840" fetchpriority="high" decoding="sync"
+                     data-detail-cover-img="@book.Id"
+                     style="view-transition-name: book-cover-@book.Id; view-transition-class: book-cover-morph"
+                     alt="Bìa sách @book.Title của @book.Author" />
+            }
+            else
+            {
+                <div class="book-tile__placeholder" style="min-height:360px">Chưa có ảnh bìa</div>
+            }
+        </div>
+
+        <div class="stack-4">
+            <span class="pill">@book.Category.Name</span>
+            <h1>@book.Title</h1>
+            <p class="t-lead muted">Tác giả: @book.Author</p>
+            <div class="detail-price">@book.Price.ToString("N0") đ</div>
+
+            <div class="surface-card stack-3">
+                <div class="summary-row">
+                    <span class="muted">Tình trạng kho</span>
+                    <strong>@(book.StockQuantity > 0 ? $"Còn {book.StockQuantity} cuốn" : "Tạm hết hàng")</strong>
+                </div>
+                <div class="summary-row">
+                    <span class="muted">Hình thức thanh toán</span>
+                    <span>COD, VNPAY, PayPal</span>
+                </div>
+                <p id="detail-cart-note" class="t-small muted">
+                    @(Model.QuantityInCart > 0
+                        ? $"Hiện có {Model.QuantityInCart} cuốn trong giỏ hàng."
+                        : "Bạn có thể thêm trực tiếp vào giỏ hàng để đặt giao tận nơi.")
+                </p>
+
+                @if (Model.AvailableToAdd > 0)
+                {
+                    <form asp-controller="Cart" asp-action="Add" method="post" class="detail-buy" data-ajax-cart="add" data-detail-add>
+                        <input type="hidden" name="bookId" value="@book.Id" />
+                        <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                        <div class="field-group" style="margin-bottom:0">
+                            <label class="field-label" for="detail-quantity">Số lượng</label>
+                            <div class="stepper" data-stepper>
+                                <button type="button" class="stepper__btn" data-step="-1" aria-label="Giảm số lượng">−</button>
+                                <input id="detail-quantity" class="stepper__input" type="number" name="quantity" value="1" min="1" max="@Model.AvailableToAdd" />
+                                <button type="button" class="stepper__btn" data-step="1" aria-label="Tăng số lượng">+</button>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn--primary">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="9" cy="20" r="1.4" />
+                                <circle cx="17.5" cy="20" r="1.4" />
+                                <path d="M2.5 4h2.8l2.1 10.6a1.5 1.5 0 0 0 1.47 1.2h9.33a1.5 1.5 0 0 0 1.46-1.15L21 7.5H6.2" />
+                            </svg>
+                            <span data-btn-label>Thêm vào giỏ hàng</span>
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <p class="t-small" style="color:#9e2a2b;font-weight:500">
+                        @(book.StockQuantity > 0
+                            ? "Bạn đã thêm toàn bộ số lượng tồn kho còn lại vào giỏ hàng."
+                            : "Sách hiện đã hết hàng.")
+                    </p>
+                }
+            </div>
+
+            <div class="stack-2">
+                <h2>Giới thiệu nội dung</h2>
+                <p class="measure">
+                    @(string.IsNullOrWhiteSpace(book.Description)
+                        ? "Thông tin chi tiết về nội dung ấn phẩm này đang được cập nhật."
+                        : book.Description)
+                </p>
+            </div>
+
+            <section class="surface-card share-box stack-3" aria-labelledby="share-book-heading" data-reveal>
+                <div class="share-box__head">
+                    <h2 id="share-book-heading" class="share-box__title">Chia sẻ cuốn sách này</h2>
+                    <span class="t-small muted">Gửi liên kết cho bạn bè qua Facebook hoặc sao chép nhanh</span>
+                </div>
+
+                <div class="share-bar">
+                    <div class="a2a_kit a2a_kit_size_32 a2a_default_style"
+                         data-a2a-url="@canonicalUrl"
+                         data-a2a-title="@ogTitle">
+                        <a class="a2a_button_facebook" aria-label="Chia sẻ lên Facebook"></a>
+                        <a class="a2a_button_facebook_messenger" aria-label="Gửi qua Facebook Messenger"></a>
+                        <a class="a2a_button_x" aria-label="Chia sẻ lên X"></a>
+                        <a class="a2a_button_email" aria-label="Gửi qua Email"></a>
+                        <a class="a2a_dd" href="https://www.addtoany.com/share" aria-label="Thêm kênh chia sẻ"></a>
+                    </div>
+
+                    <div class="share-copy-wrap">
+                        <code id="book-share-url" class="share-url">@canonicalUrl</code>
+                        <span class="copy">
+                            <button type="button"
+                                    class="btn btn--secondary btn--sm copy-button"
+                                    command="--copy"
+                                    commandfor="book-share-url"
+                                    aria-label="Sao chép liên kết sách @book.Title">
+                                <svg class="copy-button__icon copy-button__icon--copy" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                    <rect x="7" y="7" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.6" />
+                                    <path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="1.6" />
+                                </svg>
+                                <svg class="copy-button__icon copy-button__icon--check" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                    <path d="M4.5 10.5 8.2 14.2 15.8 6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <span>Sao chép link</span>
+                            </button>
+                            <span class="copy-tip" role="status"></span>
+                        </span>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    @if (Model.RelatedBooks.Count > 0)
+    {
+        <div class="stack-4" style="margin-top:var(--s-7);padding-top:var(--s-6);border-top:1px solid var(--line)">
+            <div class="section-head section-head--split" style="margin-bottom:var(--s-3)" data-reveal>
+                <h2>Sách cùng thể loại</h2>
+                <a class="link" asp-controller="Books" asp-action="Index" asp-route-categoryId="@book.CategoryId">Xem thêm</a>
+            </div>
+            <div class="book-grid">
+                @foreach (var related in Model.RelatedBooks)
+                {
+                    <partial name="_BookCard" model="related" />
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script defer src="https://static.addtoany.com/menu/page.js"></script>
+}

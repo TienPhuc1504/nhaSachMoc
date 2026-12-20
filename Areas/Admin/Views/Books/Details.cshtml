@@ -1,0 +1,75 @@
+@model Book
+@{
+    ViewData["Title"] = Model.Title;
+    var stockClass = Model.StockQuantity == 0
+        ? "moc-badge--out"
+        : Model.StockQuantity <= 5
+            ? "moc-badge--low"
+            : "moc-badge--ok";
+}
+
+<div class="page-heading">
+    <div>
+        <div class="admin-kicker">Chi tiết đầu sách</div>
+        <h1>@Model.Title</h1>
+        <p class="page-heading__lead">@Model.Author · @Model.Category.Name</p>
+    </div>
+    <div class="page-heading__actions">
+        <a class="btn btn-outline-secondary" href="/sach/@Model.Slug" target="_blank" rel="noopener noreferrer">Xem ngoài cửa hàng ↗</a>
+        <a class="btn btn-primary" asp-action="Edit" asp-route-id="@Model.Id">Chỉnh sửa</a>
+        <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a>
+    </div>
+</div>
+
+<section class="admin-panel" data-admin-reveal>
+    <div class="admin-panel__body">
+        <div class="row g-4 align-items-start">
+            <div class="col-md-3">
+                @if (Model.ImagePath is not null)
+                {
+                    <img src="@Model.ImagePath" alt="Bìa @Model.Title" class="img-fluid rounded border w-100" />
+                }
+                else
+                {
+                    <div class="empty-state border rounded">Chưa có ảnh bìa</div>
+                }
+            </div>
+            <div class="col-md-9">
+                <dl class="detail-dl">
+                    <dt>Tên sách</dt>
+                    <dd class="fw-semibold">@Model.Title</dd>
+
+                    <dt>Đường dẫn SEO</dt>
+                    <dd><a href="/sach/@Model.Slug" target="_blank" rel="noopener noreferrer"><code>/sach/@Model.Slug</code></a></dd>
+
+                    <dt>Tác giả</dt>
+                    <dd>@Model.Author</dd>
+
+                    <dt>Thể loại</dt>
+                    <dd><span class="moc-badge moc-badge--neutral">@Model.Category.Name</span></dd>
+
+                    <dt>Giá bán</dt>
+                    <dd class="fw-semibold t-num">@Model.Price.ToString("N0") đ</dd>
+
+                    <dt>Tồn kho</dt>
+                    <dd><span class="moc-badge @stockClass t-num">@(Model.StockQuantity == 0 ? "Hết hàng" : $"{Model.StockQuantity} cuốn")</span></dd>
+
+                    <dt>Hiển thị nổi bật</dt>
+                    <dd>
+                        @if (Model.IsFeatured)
+                        {
+                            <span class="moc-badge moc-badge--featured">Đang nổi bật</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">Không</span>
+                        }
+                    </dd>
+
+                    <dt>Mô tả nội dung</dt>
+                    <dd>@(Model.Description ?? "—")</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</section>
