@@ -7,6 +7,7 @@ public sealed class SiteIntegrationsOptions
     public TawkToOptions TawkTo { get; set; } = new();
     public FacebookChatOptions FacebookChat { get; set; } = new();
     public MailChimpOptions MailChimp { get; set; } = new();
+    public GoogleAnalyticsOptions GoogleAnalytics { get; set; } = new();
 }
 
 public sealed class TawkToOptions
@@ -48,4 +49,20 @@ public sealed class MailChimpOptions
     public string HoneypotFieldName { get; set; } = string.Empty;
 
     public bool IsEnabled => !string.IsNullOrWhiteSpace(FormActionUrl);
+}
+
+public sealed class GoogleAnalyticsOptions
+{
+    public string TagId { get; set; } = string.Empty;
+    public string MeasurementId { get; set; } = string.Empty;
+
+    public bool IsEnabled =>
+        !string.IsNullOrWhiteSpace(TagId) || !string.IsNullOrWhiteSpace(MeasurementId);
+
+    public string ScriptId =>
+        !string.IsNullOrWhiteSpace(TagId) ? TagId.Trim() : MeasurementId.Trim();
+
+    public string ScriptUrl => ScriptId.StartsWith("GTM-", StringComparison.OrdinalIgnoreCase)
+        ? $"https://www.googletagmanager.com/gtm.js?id={Uri.EscapeDataString(ScriptId)}"
+        : $"https://www.googletagmanager.com/gtag/js?id={Uri.EscapeDataString(ScriptId)}";
 }

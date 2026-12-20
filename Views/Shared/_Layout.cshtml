@@ -51,6 +51,19 @@
     <meta name="twitter:description" content="@ogDescription" />
     <meta name="twitter:image" content="@ogImage" />
     <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    @if (integrations.GoogleAnalytics.IsEnabled)
+    {
+        <script async src="@integrations.GoogleAnalytics.ScriptUrl"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag() { dataLayer.push(arguments); }
+            gtag('js', new Date());
+            @if (!string.IsNullOrWhiteSpace(integrations.GoogleAnalytics.MeasurementId))
+            {
+                <text>gtag('config', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(integrations.GoogleAnalytics.MeasurementId.Trim())));</text>
+            }
+        </script>
+    }
     @await RenderSectionAsync("StructuredData", required: false)
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
