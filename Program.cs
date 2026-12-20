@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using MVC_nhaSach.Data;
 using MVC_nhaSach.Models;
@@ -102,10 +103,37 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
-await using (var scope = app.Services.CreateAsyncScope())
+// Retry startup migration so Azure SQL Serverless has time to auto-resume (e.g. transient error 40613)
+// without enabling global EF retrying strategy that conflicts with manual BeginTransactionAsync calls.
 {
-    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await db.Database.MigrateAsync();
+    var startupLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
+    const int maxAttempts = 8;
+    int[] transientAzureSqlErrors = [40613, 40197, 40501, 10928, 10929, 49918, 49919, 49920, 4060, -2];
+
+    for (var attempt = 1; ; attempt++)
+    {
+        try
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Database.MigrateAsync();
+            break;
+        }
+        catch (Exception ex) when (attempt < maxAttempts
+            && (ex as SqlException ?? ex.InnerException as SqlException) is { } sqlEx
+            && transientAzureSqlErrors.Contains(sqlEx.Number))
+        {
+            var delay = TimeSpan.FromSeconds(10);
+            startupLogger.LogWarning(
+                ex,
+                "Database chưa sẵn sàng (SQL error {ErrorNumber}), thử lại lần {Attempt}/{MaxAttempts} sau {DelaySeconds}s...",
+                sqlEx.Number,
+                attempt + 1,
+                maxAttempts,
+                delay.TotalSeconds);
+            await Task.Delay(delay);
+        }
+    }
 }
 
 await IdentitySeeder.SeedAsync(app.Services, app.Configuration);
