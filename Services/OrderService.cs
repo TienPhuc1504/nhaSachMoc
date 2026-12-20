@@ -47,71 +47,76 @@ public class OrderService(ApplicationDbContext context) : IOrderService
             throw new OrderException("Số lượng sản phẩm không hợp lệ.");
         }
 
-        await using var transaction = await context.Database.BeginTransactionAsync(
-            IsolationLevel.Serializable, cancellationToken);
-        try
+        var strategy = context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            var bookIds = requestedItems.Keys.ToList();
-            var books = await context.Books.Where(book => bookIds.Contains(book.Id))
-                .ToDictionaryAsync(book => book.Id, cancellationToken);
-            if (books.Count != requestedItems.Count)
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, cancellationToken);
+            try
             {
-                throw new OrderException("Một hoặc nhiều sách trong giỏ không còn tồn tại.");
-            }
-
-            foreach (var requested in requestedItems)
-            {
-                var book = books[requested.Key];
-                if (requested.Value > book.StockQuantity)
+                var bookIds = requestedItems.Keys.ToList();
+                var books = await context.Books.Where(book => bookIds.Contains(book.Id))
+                    .ToDictionaryAsync(book => book.Id, cancellationToken);
+                if (books.Count != requestedItems.Count)
                 {
-                    throw new OrderException($"Sách “{book.Title}” chỉ còn {book.StockQuantity} sản phẩm.");
+                    throw new OrderException("Một hoặc nhiều sách trong giỏ không còn tồn tại.");
                 }
-            }
 
-            var payment = paymentInfo ?? new OrderPaymentInfo(
-                checkout.PaymentMethod,
-                PaymentStatus.Unpaid,
-                InitialStatus: OrderStatus.Pending);
-
-            var order = new Order
-            {
-                CustomerName = checkout.CustomerName.Trim(),
-                Phone = checkout.Phone.Trim(),
-                Address = checkout.Address.Trim(),
-                Note = string.IsNullOrWhiteSpace(checkout.Note) ? null : checkout.Note.Trim(),
-                OrderDate = DateTime.UtcNow,
-                Status = payment.InitialStatus,
-                PaymentMethod = payment.PaymentMethod,
-                PaymentStatus = payment.PaymentStatus,
-                PaymentTransactionId = payment.TransactionId,
-                PaidAt = payment.PaidAt,
-                PaidUsdAmount = payment.PaidUsdAmount,
-                UserId = userId
-            };
-
-            foreach (var requested in requestedItems)
-            {
-                var book = books[requested.Key];
-                book.StockQuantity -= requested.Value;
-                order.OrderDetails.Add(new OrderDetail
+                foreach (var requested in requestedItems)
                 {
-                    BookId = book.Id,
-                    Quantity = requested.Value,
-                    UnitPrice = book.Price
-                });
-            }
-            order.TotalAmount = order.OrderDetails.Sum(detail => detail.Quantity * detail.UnitPrice);
+                    var book = books[requested.Key];
+                    if (requested.Value > book.StockQuantity)
+                    {
+                        throw new OrderException($"Sách “{book.Title}” chỉ còn {book.StockQuantity} sản phẩm.");
+                    }
+                }
 
-            context.Orders.Add(order);
-            await context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return order.Id;
-        }
-        catch
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            throw;
-        }
+                var payment = paymentInfo ?? new OrderPaymentInfo(
+                    checkout.PaymentMethod,
+                    PaymentStatus.Unpaid,
+                    InitialStatus: OrderStatus.Pending);
+
+                var order = new Order
+                {
+                    CustomerName = checkout.CustomerName.Trim(),
+                    Phone = checkout.Phone.Trim(),
+                    Address = checkout.Address.Trim(),
+                    Note = string.IsNullOrWhiteSpace(checkout.Note) ? null : checkout.Note.Trim(),
+                    OrderDate = DateTime.UtcNow,
+                    Status = payment.InitialStatus,
+                    PaymentMethod = payment.PaymentMethod,
+                    PaymentStatus = payment.PaymentStatus,
+                    PaymentTransactionId = payment.TransactionId,
+                    PaidAt = payment.PaidAt,
+                    PaidUsdAmount = payment.PaidUsdAmount,
+                    UserId = userId
+                };
+
+                foreach (var requested in requestedItems)
+                {
+                    var book = books[requested.Key];
+                    book.StockQuantity -= requested.Value;
+                    order.OrderDetails.Add(new OrderDetail
+                    {
+                        BookId = book.Id,
+                        Quantity = requested.Value,
+                        UnitPrice = book.Price
+                    });
+                }
+                order.TotalAmount = order.OrderDetails.Sum(detail => detail.Quantity * detail.UnitPrice);
+
+                context.Orders.Add(order);
+                await context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return order.Id;
+            }
+            catch
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                throw;
+            }
+        });
     }
 
     public async Task UpdateStatusAsync(
@@ -119,54 +124,59 @@ public class OrderService(ApplicationDbContext context) : IOrderService
         OrderStatus newStatus,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await context.Database.BeginTransactionAsync(
-            IsolationLevel.Serializable, cancellationToken);
-        try
+        var strategy = context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            var order = await context.Orders
-                .Include(item => item.OrderDetails)
-                .ThenInclude(detail => detail.Book)
-                .FirstOrDefaultAsync(item => item.Id == orderId, cancellationToken)
-                ?? throw new OrderException("Đơn hàng không tồn tại.");
-
-            if (order.Status == newStatus)
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, cancellationToken);
+            try
             {
+                var order = await context.Orders
+                    .Include(item => item.OrderDetails)
+                    .ThenInclude(detail => detail.Book)
+                    .FirstOrDefaultAsync(item => item.Id == orderId, cancellationToken)
+                    ?? throw new OrderException("Đơn hàng không tồn tại.");
+
+                if (order.Status == newStatus)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                    return;
+                }
+
+                if (!IsValidTransition(order.Status, newStatus))
+                {
+                    throw new OrderException($"Không thể chuyển trạng thái từ \"{order.Status.GetDisplayName()}\" sang \"{newStatus.GetDisplayName()}\".");
+                }
+
+                if (newStatus == OrderStatus.Cancelled && !order.IsStockRestored)
+                {
+                    foreach (var detail in order.OrderDetails)
+                    {
+                        detail.Book.StockQuantity += detail.Quantity;
+                    }
+                    order.IsStockRestored = true;
+                    if (order.PaymentStatus == PaymentStatus.Paid)
+                    {
+                        order.PaymentStatus = PaymentStatus.Refunded;
+                    }
+                }
+                else if (newStatus == OrderStatus.Completed && order.PaymentStatus == PaymentStatus.Unpaid)
+                {
+                    order.PaymentStatus = PaymentStatus.Paid;
+                    order.PaidAt ??= DateTime.UtcNow;
+                }
+
+                order.Status = newStatus;
+                await context.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
-                return;
             }
-
-            if (!IsValidTransition(order.Status, newStatus))
+            catch
             {
-                throw new OrderException($"Không thể chuyển trạng thái từ \"{order.Status.GetDisplayName()}\" sang \"{newStatus.GetDisplayName()}\".");
+                await transaction.RollbackAsync(cancellationToken);
+                throw;
             }
-
-            if (newStatus == OrderStatus.Cancelled && !order.IsStockRestored)
-            {
-                foreach (var detail in order.OrderDetails)
-                {
-                    detail.Book.StockQuantity += detail.Quantity;
-                }
-                order.IsStockRestored = true;
-                if (order.PaymentStatus == PaymentStatus.Paid)
-                {
-                    order.PaymentStatus = PaymentStatus.Refunded;
-                }
-            }
-            else if (newStatus == OrderStatus.Completed && order.PaymentStatus == PaymentStatus.Unpaid)
-            {
-                order.PaymentStatus = PaymentStatus.Paid;
-                order.PaidAt ??= DateTime.UtcNow;
-            }
-
-            order.Status = newStatus;
-            await context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            throw;
-        }
+        });
     }
 
     public async Task CancelByCustomerAsync(
@@ -174,39 +184,44 @@ public class OrderService(ApplicationDbContext context) : IOrderService
         string userId,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await context.Database.BeginTransactionAsync(
-            IsolationLevel.Serializable, cancellationToken);
-        try
+        var strategy = context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            var order = await context.Orders
-                .Include(item => item.OrderDetails)
-                .ThenInclude(detail => detail.Book)
-                .FirstOrDefaultAsync(item => item.Id == orderId && item.UserId == userId, cancellationToken)
-                ?? throw new OrderException("Đơn hàng không tồn tại.");
-
-            if (order.Status != OrderStatus.Pending)
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, cancellationToken);
+            try
             {
-                throw new OrderException("Chỉ có thể hủy đơn hàng khi đang ở trạng thái Chờ xác nhận.");
-            }
+                var order = await context.Orders
+                    .Include(item => item.OrderDetails)
+                    .ThenInclude(detail => detail.Book)
+                    .FirstOrDefaultAsync(item => item.Id == orderId && item.UserId == userId, cancellationToken)
+                    ?? throw new OrderException("Đơn hàng không tồn tại.");
 
-            if (!order.IsStockRestored)
-            {
-                foreach (var detail in order.OrderDetails)
+                if (order.Status != OrderStatus.Pending)
                 {
-                    detail.Book.StockQuantity += detail.Quantity;
+                    throw new OrderException("Chỉ có thể hủy đơn hàng khi đang ở trạng thái Chờ xác nhận.");
                 }
-                order.IsStockRestored = true;
-            }
 
-            order.Status = OrderStatus.Cancelled;
-            await context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            throw;
-        }
+                if (!order.IsStockRestored)
+                {
+                    foreach (var detail in order.OrderDetails)
+                    {
+                        detail.Book.StockQuantity += detail.Quantity;
+                    }
+                    order.IsStockRestored = true;
+                }
+
+                order.Status = OrderStatus.Cancelled;
+                await context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                throw;
+            }
+        });
     }
 
     public static IReadOnlyList<OrderStatus> GetAllowedNextStatuses(OrderStatus current) => current switch

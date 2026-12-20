@@ -14,7 +14,11 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseSqlServer(connectionString, sql =>
+        sql.EnableRetryOnFailure(
+            maxRetryCount: 6,
+            maxRetryDelay: TimeSpan.FromSeconds(15),
+            errorNumbersToAdd: [40613, 40197, 40501, 10928, 10929, 49918, 49919, 49920, -2])));
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
     .AddErrorDescriber<IdentityErrorDescriber>()

@@ -30,158 +30,178 @@ public class ShippingAddressService(ApplicationDbContext context) : IShippingAdd
 
     public async Task<ShippingAddressResult> CreateAsync(string userId, UserAddressInput input, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-
-        var existingCount = await context.UserAddresses
-            .CountAsync(address => address.UserId == userId, cancellationToken);
-        if (existingCount >= IShippingAddressService.MaxAddressesPerUser)
+        var strategy = context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            return new ShippingAddressResult(false, $"Mỗi tài khoản chỉ có thể lưu tối đa {IShippingAddressService.MaxAddressesPerUser} địa chỉ giao hàng.");
-        }
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-        var shouldBeDefault = existingCount == 0 || input.IsDefault;
-        if (shouldBeDefault)
-        {
-            await ClearExistingDefaultAsync(userId, excludeAddressId: null, cancellationToken);
-        }
+            var existingCount = await context.UserAddresses
+                .CountAsync(address => address.UserId == userId, cancellationToken);
+            if (existingCount >= IShippingAddressService.MaxAddressesPerUser)
+            {
+                return new ShippingAddressResult(false, $"Mỗi tài khoản chỉ có thể lưu tối đa {IShippingAddressService.MaxAddressesPerUser} địa chỉ giao hàng.");
+            }
 
-        var now = DateTime.UtcNow;
-        var entity = new UserAddress
-        {
-            UserId = userId,
-            Label = NormalizeLabel(input.Label),
-            RecipientName = input.RecipientName.Trim(),
-            Phone = input.Phone.Trim(),
-            AddressLine = input.AddressLine.Trim(),
-            IsDefault = shouldBeDefault,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
+            var shouldBeDefault = existingCount == 0 || input.IsDefault;
+            if (shouldBeDefault)
+            {
+                await ClearExistingDefaultAsync(userId, excludeAddressId: null, cancellationToken);
+            }
 
-        context.UserAddresses.Add(entity);
-        await context.SaveChangesAsync(cancellationToken);
+            var now = DateTime.UtcNow;
+            var entity = new UserAddress
+            {
+                UserId = userId,
+                Label = NormalizeLabel(input.Label),
+                RecipientName = input.RecipientName.Trim(),
+                Phone = input.Phone.Trim(),
+                AddressLine = input.AddressLine.Trim(),
+                IsDefault = shouldBeDefault,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
 
-        if (shouldBeDefault)
-        {
-            await SyncUserShippingAddressAsync(userId, entity.AddressLine, cancellationToken);
-        }
+            context.UserAddresses.Add(entity);
+            await context.SaveChangesAsync(cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
-        return new ShippingAddressResult(true, Address: entity);
+            if (shouldBeDefault)
+            {
+                await SyncUserShippingAddressAsync(userId, entity.AddressLine, cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return new ShippingAddressResult(true, Address: entity);
+        });
     }
 
     public async Task<ShippingAddressResult> UpdateAsync(string userId, int addressId, UserAddressInput input, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-
-        var entity = await context.UserAddresses
-            .FirstOrDefaultAsync(address => address.Id == addressId && address.UserId == userId, cancellationToken);
-        if (entity is null)
+        var strategy = context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            return new ShippingAddressResult(false, "Không tìm thấy địa chỉ giao hàng.");
-        }
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-        var otherAddresses = await context.UserAddresses
-            .Where(address => address.UserId == userId && address.Id != addressId)
-            .OrderByDescending(address => address.UpdatedAt)
-            .ThenByDescending(address => address.Id)
-            .ToListAsync(cancellationToken);
+            var entity = await context.UserAddresses
+                .FirstOrDefaultAsync(address => address.Id == addressId && address.UserId == userId, cancellationToken);
+            if (entity is null)
+            {
+                return new ShippingAddressResult(false, "Không tìm thấy địa chỉ giao hàng.");
+            }
 
-        var wasDefault = entity.IsDefault;
-        var wantDefault = otherAddresses.Count == 0 || input.IsDefault;
-        UserAddress? promoted = null;
-
-        if (wantDefault && !wasDefault)
-        {
-            await ClearExistingDefaultAsync(userId, excludeAddressId: addressId, cancellationToken);
-        }
-
-        entity.Label = NormalizeLabel(input.Label);
-        entity.RecipientName = input.RecipientName.Trim();
-        entity.Phone = input.Phone.Trim();
-        entity.AddressLine = input.AddressLine.Trim();
-        entity.IsDefault = wantDefault;
-        entity.UpdatedAt = DateTime.UtcNow;
-        await context.SaveChangesAsync(cancellationToken);
-
-        if (wasDefault && !wantDefault && otherAddresses.Count > 0)
-        {
-            promoted = otherAddresses[0];
-            promoted.IsDefault = true;
-            await context.SaveChangesAsync(cancellationToken);
-            await SyncUserShippingAddressAsync(userId, promoted.AddressLine, cancellationToken);
-        }
-        else if (wantDefault)
-        {
-            await SyncUserShippingAddressAsync(userId, entity.AddressLine, cancellationToken);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-        return new ShippingAddressResult(true, Address: entity, PromotedDefault: promoted);
-    }
-
-    public async Task<ShippingAddressResult> SetDefaultAsync(string userId, int addressId, CancellationToken cancellationToken = default)
-    {
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-
-        var entity = await context.UserAddresses
-            .FirstOrDefaultAsync(address => address.Id == addressId && address.UserId == userId, cancellationToken);
-        if (entity is null)
-        {
-            return new ShippingAddressResult(false, "Không tìm thấy địa chỉ giao hàng.");
-        }
-
-        if (!entity.IsDefault)
-        {
-            await ClearExistingDefaultAsync(userId, excludeAddressId: addressId, cancellationToken);
-            entity.IsDefault = true;
-            entity.UpdatedAt = DateTime.UtcNow;
-            await context.SaveChangesAsync(cancellationToken);
-        }
-
-        await SyncUserShippingAddressAsync(userId, entity.AddressLine, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return new ShippingAddressResult(true, Address: entity);
-    }
-
-    public async Task<ShippingAddressResult> DeleteAsync(string userId, int addressId, CancellationToken cancellationToken = default)
-    {
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-
-        var entity = await context.UserAddresses
-            .FirstOrDefaultAsync(address => address.Id == addressId && address.UserId == userId, cancellationToken);
-        if (entity is null)
-        {
-            return new ShippingAddressResult(false, "Không tìm thấy địa chỉ giao hàng.");
-        }
-
-        var wasDefault = entity.IsDefault;
-        context.UserAddresses.Remove(entity);
-        await context.SaveChangesAsync(cancellationToken);
-
-        UserAddress? promoted = null;
-        if (wasDefault)
-        {
-            promoted = await context.UserAddresses
-                .Where(address => address.UserId == userId)
+            var otherAddresses = await context.UserAddresses
+                .Where(address => address.UserId == userId && address.Id != addressId)
                 .OrderByDescending(address => address.UpdatedAt)
                 .ThenByDescending(address => address.Id)
-                .FirstOrDefaultAsync(cancellationToken);
+                .ToListAsync(cancellationToken);
 
-            if (promoted is not null)
+            var wasDefault = entity.IsDefault;
+            var wantDefault = otherAddresses.Count == 0 || input.IsDefault;
+            UserAddress? promoted = null;
+
+            if (wantDefault && !wasDefault)
             {
+                await ClearExistingDefaultAsync(userId, excludeAddressId: addressId, cancellationToken);
+            }
+
+            entity.Label = NormalizeLabel(input.Label);
+            entity.RecipientName = input.RecipientName.Trim();
+            entity.Phone = input.Phone.Trim();
+            entity.AddressLine = input.AddressLine.Trim();
+            entity.IsDefault = wantDefault;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await context.SaveChangesAsync(cancellationToken);
+
+            if (wasDefault && !wantDefault && otherAddresses.Count > 0)
+            {
+                promoted = otherAddresses[0];
                 promoted.IsDefault = true;
                 await context.SaveChangesAsync(cancellationToken);
                 await SyncUserShippingAddressAsync(userId, promoted.AddressLine, cancellationToken);
             }
-            else
+            else if (wantDefault)
             {
-                await SyncUserShippingAddressAsync(userId, string.Empty, cancellationToken);
+                await SyncUserShippingAddressAsync(userId, entity.AddressLine, cancellationToken);
             }
-        }
 
-        await transaction.CommitAsync(cancellationToken);
-        return new ShippingAddressResult(true, PromotedDefault: promoted);
+            await transaction.CommitAsync(cancellationToken);
+            return new ShippingAddressResult(true, Address: entity, PromotedDefault: promoted);
+        });
+    }
+
+    public async Task<ShippingAddressResult> SetDefaultAsync(string userId, int addressId, CancellationToken cancellationToken = default)
+    {
+        var strategy = context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+            var entity = await context.UserAddresses
+                .FirstOrDefaultAsync(address => address.Id == addressId && address.UserId == userId, cancellationToken);
+            if (entity is null)
+            {
+                return new ShippingAddressResult(false, "Không tìm thấy địa chỉ giao hàng.");
+            }
+
+            if (!entity.IsDefault)
+            {
+                await ClearExistingDefaultAsync(userId, excludeAddressId: addressId, cancellationToken);
+                entity.IsDefault = true;
+                entity.UpdatedAt = DateTime.UtcNow;
+                await context.SaveChangesAsync(cancellationToken);
+            }
+
+            await SyncUserShippingAddressAsync(userId, entity.AddressLine, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return new ShippingAddressResult(true, Address: entity);
+        });
+    }
+
+    public async Task<ShippingAddressResult> DeleteAsync(string userId, int addressId, CancellationToken cancellationToken = default)
+    {
+        var strategy = context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+            var entity = await context.UserAddresses
+                .FirstOrDefaultAsync(address => address.Id == addressId && address.UserId == userId, cancellationToken);
+            if (entity is null)
+            {
+                return new ShippingAddressResult(false, "Không tìm thấy địa chỉ giao hàng.");
+            }
+
+            var wasDefault = entity.IsDefault;
+            context.UserAddresses.Remove(entity);
+            await context.SaveChangesAsync(cancellationToken);
+
+            UserAddress? promoted = null;
+            if (wasDefault)
+            {
+                promoted = await context.UserAddresses
+                    .Where(address => address.UserId == userId)
+                    .OrderByDescending(address => address.UpdatedAt)
+                    .ThenByDescending(address => address.Id)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (promoted is not null)
+                {
+                    promoted.IsDefault = true;
+                    await context.SaveChangesAsync(cancellationToken);
+                    await SyncUserShippingAddressAsync(userId, promoted.AddressLine, cancellationToken);
+                }
+                else
+                {
+                    await SyncUserShippingAddressAsync(userId, string.Empty, cancellationToken);
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return new ShippingAddressResult(true, PromotedDefault: promoted);
+        });
     }
 
     public async Task<bool> SyncDefaultFromCheckoutAsync(
@@ -199,81 +219,86 @@ public class ShippingAddressService(ApplicationDbContext context) : IShippingAdd
             return false;
         }
 
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-
-        var defaultAddress = await context.UserAddresses
-            .Where(address => address.UserId == userId)
-            .OrderByDescending(address => address.IsDefault)
-            .ThenByDescending(address => address.UpdatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var changed = false;
-        if (defaultAddress is null)
+        var strategy = context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            var now = DateTime.UtcNow;
-            context.UserAddresses.Add(new UserAddress
-            {
-                UserId = userId,
-                Label = "Nhà riêng",
-                RecipientName = cleanName,
-                Phone = cleanPhone,
-                AddressLine = cleanAddress,
-                IsDefault = true,
-                CreatedAt = now,
-                UpdatedAt = now
-            });
-            changed = true;
-        }
-        else if (!string.Equals(defaultAddress.RecipientName, cleanName, StringComparison.Ordinal)
-                 || !string.Equals(defaultAddress.Phone, cleanPhone, StringComparison.Ordinal)
-                 || !string.Equals(defaultAddress.AddressLine, cleanAddress, StringComparison.Ordinal)
-                 || !defaultAddress.IsDefault)
-        {
-            if (!defaultAddress.IsDefault)
-            {
-                await ClearExistingDefaultAsync(userId, excludeAddressId: defaultAddress.Id, cancellationToken);
-                defaultAddress.IsDefault = true;
-            }
-            defaultAddress.RecipientName = cleanName;
-            defaultAddress.Phone = cleanPhone;
-            defaultAddress.AddressLine = cleanAddress;
-            defaultAddress.UpdatedAt = DateTime.UtcNow;
-            changed = true;
-        }
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-        if (changed)
-        {
-            await context.SaveChangesAsync(cancellationToken);
-        }
+            var defaultAddress = await context.UserAddresses
+                .Where(address => address.UserId == userId)
+                .OrderByDescending(address => address.IsDefault)
+                .ThenByDescending(address => address.UpdatedAt)
+                .FirstOrDefaultAsync(cancellationToken);
 
-        var user = await context.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-        if (user is not null)
-        {
-            var userChanged = false;
-            if (string.IsNullOrWhiteSpace(user.FullName) && !string.IsNullOrWhiteSpace(cleanName))
+            var changed = false;
+            if (defaultAddress is null)
             {
-                user.FullName = cleanName;
-                userChanged = true;
-            }
-            if (string.IsNullOrWhiteSpace(user.PhoneNumber) && !string.IsNullOrWhiteSpace(cleanPhone))
-            {
-                user.PhoneNumber = cleanPhone;
-                userChanged = true;
-            }
-            if (user.ShippingAddress != cleanAddress)
-            {
-                user.ShippingAddress = cleanAddress;
-                userChanged = true;
-            }
-            if (userChanged)
-            {
-                await context.SaveChangesAsync(cancellationToken);
+                var now = DateTime.UtcNow;
+                context.UserAddresses.Add(new UserAddress
+                {
+                    UserId = userId,
+                    Label = "Nhà riêng",
+                    RecipientName = cleanName,
+                    Phone = cleanPhone,
+                    AddressLine = cleanAddress,
+                    IsDefault = true,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                });
                 changed = true;
             }
-        }
+            else if (!string.Equals(defaultAddress.RecipientName, cleanName, StringComparison.Ordinal)
+                     || !string.Equals(defaultAddress.Phone, cleanPhone, StringComparison.Ordinal)
+                     || !string.Equals(defaultAddress.AddressLine, cleanAddress, StringComparison.Ordinal)
+                     || !defaultAddress.IsDefault)
+            {
+                if (!defaultAddress.IsDefault)
+                {
+                    await ClearExistingDefaultAsync(userId, excludeAddressId: defaultAddress.Id, cancellationToken);
+                    defaultAddress.IsDefault = true;
+                }
+                defaultAddress.RecipientName = cleanName;
+                defaultAddress.Phone = cleanPhone;
+                defaultAddress.AddressLine = cleanAddress;
+                defaultAddress.UpdatedAt = DateTime.UtcNow;
+                changed = true;
+            }
 
-        await transaction.CommitAsync(cancellationToken);
-        return changed;
+            if (changed)
+            {
+                await context.SaveChangesAsync(cancellationToken);
+            }
+
+            var user = await context.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+            if (user is not null)
+            {
+                var userChanged = false;
+                if (string.IsNullOrWhiteSpace(user.FullName) && !string.IsNullOrWhiteSpace(cleanName))
+                {
+                    user.FullName = cleanName;
+                    userChanged = true;
+                }
+                if (string.IsNullOrWhiteSpace(user.PhoneNumber) && !string.IsNullOrWhiteSpace(cleanPhone))
+                {
+                    user.PhoneNumber = cleanPhone;
+                    userChanged = true;
+                }
+                if (user.ShippingAddress != cleanAddress)
+                {
+                    user.ShippingAddress = cleanAddress;
+                    userChanged = true;
+                }
+                if (userChanged)
+                {
+                    await context.SaveChangesAsync(cancellationToken);
+                    changed = true;
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return changed;
+        });
     }
 
     public async Task<bool> SaveNewFromCheckoutAsync(

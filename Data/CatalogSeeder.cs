@@ -11,7 +11,11 @@ public static class CatalogSeeder
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync();
 
         // Dọn đúng các bản ghi sinh ra bởi smoke test cũ; không đụng dữ liệu người dùng thật.
         var testOrders = await db.Orders
@@ -138,7 +142,8 @@ public static class CatalogSeeder
             }
         }
 
-        await transaction.CommitAsync();
+            await transaction.CommitAsync();
+        });
     }
 
     private static Book NewBook(string title, string author, decimal price, int stock, string category,
