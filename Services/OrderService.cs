@@ -88,6 +88,7 @@ public class OrderService(ApplicationDbContext context) : IOrderService
                     PaymentMethod = payment.PaymentMethod,
                     PaymentStatus = payment.PaymentStatus,
                     PaymentTransactionId = payment.TransactionId,
+                    PaymentInvoiceId = payment.InvoiceId,
                     PaidAt = payment.PaidAt,
                     PaidUsdAmount = payment.PaidUsdAmount,
                     UserId = userId

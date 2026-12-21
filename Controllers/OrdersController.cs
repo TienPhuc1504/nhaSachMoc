@@ -238,8 +238,24 @@ public class OrdersController(
         }
 
         var totalVnd = sync.Items.Sum(item => item.LineTotal);
-        var totalUsd = paypalClient.ConvertVndToUsd(totalVnd);
+        var paypalItems = sync.Items
+            .Select(item => new PayPalOrderItemInput(
+                $"BOOK-{item.BookId}",
+                item.Title,
+                paypalClient.ConvertVndToUsd(item.UnitPrice),
+                item.Quantity))
+            .ToList();
+        var totalUsd = paypalItems.Sum(item => item.UnitAmountUsd * item.Quantity);
+        var totalQuantity = paypalItems.Sum(item => item.Quantity);
         var reference = $"MOC-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+        var customerName = model.CustomerName.Trim();
+        var phone = model.Phone.Trim();
+        var address = model.Address.Trim();
+        var note = string.IsNullOrWhiteSpace(model.Note) ? null : model.Note.Trim();
+        var summaryTitles = string.Join(", ", sync.Items.Take(2).Select(item => item.Title));
+        var extraCount = sync.Items.Count > 2 ? $" +{sync.Items.Count - 2} khac" : string.Empty;
+        var description = $"Don hang {reference} ({totalQuantity} sach): {summaryTitles}{extraCount}";
+        var customId = $"{customerName} | {phone} | {address}";
 
         try
         {
@@ -247,19 +263,27 @@ public class OrdersController(
                 totalUsd,
                 paypalClient.Options.Currency,
                 reference,
+                new PayPalOrderDetails(
+                    Description: description,
+                    InvoiceId: reference,
+                    CustomId: customId,
+                    RecipientName: customerName,
+                    ShippingAddress: address,
+                    Items: paypalItems),
                 HttpContext.RequestAborted);
 
             var pending = new PendingPayPalCheckout(
                 response.Id,
-                model.CustomerName.Trim(),
-                model.Phone.Trim(),
-                model.Address.Trim(),
-                string.IsNullOrWhiteSpace(model.Note) ? null : model.Note.Trim(),
+                customerName,
+                phone,
+                address,
+                note,
                 model.DeliverToMyself,
                 model.SaveNewAddress,
                 model.NewAddressLabel,
                 totalVnd,
-                totalUsd);
+                totalUsd,
+                reference);
 
             HttpContext.Session.SetString(PendingPayPalSessionKey, JsonSerializer.Serialize(pending));
             return Ok(new { id = response.Id, usdAmount = totalUsd });
@@ -363,7 +387,8 @@ public class OrdersController(
                     captureId,
                     DateTime.UtcNow,
                     capturedUsd,
-                    OrderStatus.Confirmed));
+                    OrderStatus.Confirmed,
+                    InvoiceId: pending?.InvoiceId));
 
             cartService.Clear();
             HttpContext.Session.Remove(PendingPayPalSessionKey);
@@ -482,7 +507,8 @@ public class OrdersController(
                     response.TransactionId,
                     DateTime.UtcNow,
                     null,
-                    OrderStatus.Confirmed));
+                    OrderStatus.Confirmed,
+                    InvoiceId: response.TxnRef));
 
             cartService.Clear();
             HttpContext.Session.Remove(PendingVnPaySessionKey);
@@ -689,7 +715,8 @@ public class OrdersController(
         bool SaveNewAddress,
         string? NewAddressLabel,
         decimal TotalVnd,
-        decimal TotalUsd);
+        decimal TotalUsd,
+        string? InvoiceId = null);
 
     private sealed record PendingVnPayCheckout(
         string TxnRef,

@@ -218,6 +218,10 @@ namespace MVC_nhaSach.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("PaymentInvoiceId")
+                        .HasMaxLength(127)
+                        .HasColumnType("nvarchar(127)");
+
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

@@ -50,6 +50,10 @@ public class Order
     [Display(Name = "Mã giao dịch")]
     public string? PaymentTransactionId { get; set; }
 
+    [StringLength(127)]
+    [Display(Name = "Mã hóa đơn (Invoice ID)")]
+    public string? PaymentInvoiceId { get; set; }
+
     [Display(Name = "Thời điểm thanh toán")]
     public DateTime? PaidAt { get; set; }
 

@@ -154,6 +154,13 @@ else
                         <code class="text-break">@Model.PaymentTransactionId</code>
                     </div>
                 }
+                @if (!string.IsNullOrWhiteSpace(Model.PaymentInvoiceId))
+                {
+                    <div class="d-flex justify-content-between gap-2 small">
+                        <span class="text-muted">@(Model.PaymentMethod == PaymentMethod.PayPal ? "Invoice ID" : "Mã tham chiếu")</span>
+                        <code class="text-break">@Model.PaymentInvoiceId</code>
+                    </div>
+                }
                 @if (Model.PaidUsdAmount.HasValue)
                 {
                     <div class="d-flex justify-content-between gap-2 small t-num">

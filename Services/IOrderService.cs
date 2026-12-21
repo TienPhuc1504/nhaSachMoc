@@ -10,7 +10,8 @@ public sealed record OrderPaymentInfo(
     string? TransactionId = null,
     DateTime? PaidAt = null,
     decimal? PaidUsdAmount = null,
-    OrderStatus InitialStatus = OrderStatus.Pending);
+    OrderStatus InitialStatus = OrderStatus.Pending,
+    string? InvoiceId = null);
 
 public interface IOrderService
 {
